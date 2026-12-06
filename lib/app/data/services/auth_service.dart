@@ -4,6 +4,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'crypto_service.dart';
+import 'vault_service.dart';
+
 class AuthService extends GetxService {
   FirebaseAuth get _auth => FirebaseAuth.instance;
   FirebaseFirestore get _firestore => FirebaseFirestore.instance;
@@ -65,10 +68,13 @@ class AuthService extends GetxService {
           fetchUserProfile(user.uid);
         } else {
           userProfile.value = null;
+          if (Get.isRegistered<CryptoService>()) {
+            CryptoService.to.wipeMasterKey();
+          }
         }
       });
     } catch (e) {
-      debugPrint('AuthService onInit warning: ');
+      debugPrint('AuthService onInit warning: $e');
     }
   }
 
@@ -78,30 +84,22 @@ class AuthService extends GetxService {
     super.onClose();
   }
 
-  // --- Fetch User Profile From Firestore ---
+  // --- Fetch User Profile from Firestore (zero-knowledge: never includes password) ---
   Future<void> fetchUserProfile([String? uid]) async {
     try {
-      final userId = uid ?? _auth.currentUser?.uid;
-      if (userId == null) return;
+      final targetUid = uid ?? _auth.currentUser?.uid;
+      if (targetUid == null || targetUid.isEmpty) return;
 
-      final doc = await _firestore.collection('users').doc(userId).get();
+      final doc = await _firestore.collection('users').doc(targetUid).get();
       if (doc.exists && doc.data() != null) {
-        final data = doc.data()!;
-        userProfile.value = data;
-
-        // If Firebase Auth displayName is empty, update it with name from Firestore
-        final name = data['name'] as String?;
-        if (name != null && name.trim().isNotEmpty && (_auth.currentUser?.displayName == null || _auth.currentUser!.displayName!.isEmpty)) {
-          await _auth.currentUser?.updateDisplayName(name.trim());
-          currentUser.value = _auth.currentUser;
-        }
+        userProfile.value = doc.data();
       } else {
-        // Fallback: search by email
+        // Fallback query by email if doc ID was mismatched in legacy data
         final email = _auth.currentUser?.email;
         if (email != null && email.isNotEmpty) {
           final query = await _firestore
               .collection('users')
-              .where('email', isEqualTo: email.trim())
+              .where('email', isEqualTo: email)
               .limit(1)
               .get();
           if (query.docs.isNotEmpty) {
@@ -112,6 +110,39 @@ class AuthService extends GetxService {
     } catch (e) {
       debugPrint("Error fetching user profile from Firestore: $e");
     }
+  }
+
+  /// Ensure a `master_salt` exists in `users/{uid}` and return it (zero-knowledge: no password stored)
+  Future<String> _ensureMasterSalt({
+    required String uid,
+    required String email,
+  }) async {
+    final userRef = _firestore.collection('users').doc(uid);
+    final doc = await userRef.get();
+    final existingData = doc.data();
+    if (existingData != null) {
+      userProfile.value = existingData;
+      final existingSalt = existingData['master_salt'] as String?;
+      if (existingSalt != null && existingSalt.isNotEmpty) {
+        return existingSalt;
+      }
+    }
+
+    final generatedSalt = CryptoService.to.generateMasterSalt();
+    final updateData = <String, dynamic>{
+      'user_id': uid,
+      'email': email,
+      'master_salt': generatedSalt,
+      if (!doc.exists) 'created_at': FieldValue.serverTimestamp(),
+    };
+    await userRef.set(updateData, SetOptions(merge: true));
+    userProfile.value = {
+      ...?existingData,
+      'user_id': uid,
+      'email': email,
+      'master_salt': generatedSalt,
+    };
+    return generatedSalt;
   }
 
   // --- Registration Logic ---
@@ -128,25 +159,27 @@ class AuthService extends GetxService {
         password: password,
       );
 
-      // 2. Store additional user info in Firestore
+      // 2. Generate PBKDF2 salt & store zero-knowledge profile in Firestore (NO password)
       if (userCredential.user != null) {
-        String uid = userCredential.user!.uid;
+        final user = userCredential.user!;
+        final String uid = user.uid;
+        final String masterSalt = CryptoService.to.generateMasterSalt();
 
         try {
-          await userCredential.user!.updateDisplayName(name);
-          await userCredential.user!.reload();
+          await user.updateDisplayName(name);
+          await user.reload();
           currentUser.value = _auth.currentUser;
         } catch (e) {
           debugPrint('Error updating displayName: $e');
         }
 
         final userData = {
-          'uid': uid,
+          'user_id': uid,
           'name': name,
           'email': email,
           'phone': phone,
-          'password': password,
-          'createdAt': FieldValue.serverTimestamp(),
+          'master_salt': masterSalt,
+          'created_at': FieldValue.serverTimestamp(),
         };
 
         await _firestore.collection('users').doc(uid).set(userData).timeout(
@@ -157,17 +190,28 @@ class AuthService extends GetxService {
         );
 
         userProfile.value = {
-          'uid': uid,
+          'user_id': uid,
           'name': name,
           'email': email,
           'phone': phone,
+          'master_salt': masterSalt,
         };
+
+        // 3. Derive 256-bit AES master key strictly in volatile RAM
+        CryptoService.to.deriveAndSetMasterKey(
+          masterPassword: password,
+          masterSalt: masterSalt,
+        );
+
+        if (Get.isRegistered<VaultService>()) {
+          await VaultService.to.redecryptVaultItems();
+        }
 
         return true;
       }
       return false;
     } on FirebaseAuthException catch (e) {
-      _showErrorSnackbar(e.toString());
+      _showErrorSnackbar(e.message ?? e.code);
       return false;
     } catch (e) {
       _showErrorSnackbar('Unexpected: ${e.toString()}');
@@ -182,9 +226,20 @@ class AuthService extends GetxService {
         email: email,
         password: password,
       );
-      if (userCredential.user != null) {
-        currentUser.value = userCredential.user;
-        await fetchUserProfile(userCredential.user!.uid);
+      final user = userCredential.user;
+      if (user != null) {
+        currentUser.value = user;
+        final masterSalt = await _ensureMasterSalt(
+          uid: user.uid,
+          email: user.email ?? email,
+        );
+        CryptoService.to.deriveAndSetMasterKey(
+          masterPassword: password,
+          masterSalt: masterSalt,
+        );
+        if (Get.isRegistered<VaultService>()) {
+          await VaultService.to.redecryptVaultItems();
+        }
       }
       return true;
     } on FirebaseAuthException catch (e) {
@@ -196,11 +251,52 @@ class AuthService extends GetxService {
     }
   }
 
+  /// Unlock vault after auto-lock or persisted session by verifying password and re-deriving RAM key
+  Future<({bool success, String message})> unlockVault(String masterPassword) async {
+    try {
+      final user = _auth.currentUser;
+      if (user == null || user.email == null) {
+        return (success: false, message: 'Session expired. Please log in again.');
+      }
+
+      final credential = EmailAuthProvider.credential(
+        email: user.email!,
+        password: masterPassword,
+      );
+      await user.reauthenticateWithCredential(credential);
+
+      final masterSalt = await _ensureMasterSalt(
+        uid: user.uid,
+        email: user.email!,
+      );
+      CryptoService.to.deriveAndSetMasterKey(
+        masterPassword: masterPassword,
+        masterSalt: masterSalt,
+      );
+
+      if (Get.isRegistered<VaultService>()) {
+        await VaultService.to.redecryptVaultItems();
+      }
+
+      return (success: true, message: 'Vault unlocked.');
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'wrong-password' || e.code == 'invalid-credential') {
+        return (success: false, message: 'Incorrect master password.');
+      }
+      return (success: false, message: e.message ?? 'Failed to unlock vault.');
+    } catch (e) {
+      return (success: false, message: 'Failed to unlock vault: ${e.toString()}');
+    }
+  }
+
   // --- Logout Logic ---
   Future<void> logout() async {
-    await _auth.signOut();
+    if (Get.isRegistered<CryptoService>()) {
+      CryptoService.to.wipeMasterKey();
+    }
     userProfile.value = null;
     currentUser.value = null;
+    await _auth.signOut();
   }
 
   // --- Password Reset Logic ---
@@ -226,7 +322,7 @@ class AuthService extends GetxService {
     }
   }
 
-  // --- Change Password Logic ---
+  // --- Change Password Logic (with Zero-Knowledge Key Rotation) ---
   Future<({bool success, String message})> changePassword({
     required String currentPassword,
     required String newPassword,
@@ -240,36 +336,62 @@ class AuthService extends GetxService {
         );
       }
 
-      // Re-authenticate user with current password before updating
+      // 1. Re-authenticate user with current password before updating
       AuthCredential credential = EmailAuthProvider.credential(
         email: user.email!,
         password: currentPassword,
       );
       await user.reauthenticateWithCredential(credential);
 
-      // Update password
-      await user.updatePassword(newPassword);
+      // 2. Derive old & new 256-bit keys and rotate vault encryption without storing password
+      final crypto = CryptoService.to;
+      final oldSalt = await _ensureMasterSalt(uid: user.uid, email: user.email!);
+      final newSalt = crypto.generateMasterSalt();
+      final oldKey = crypto.deriveKeyBytes(
+        masterPassword: currentPassword,
+        masterSalt: oldSalt,
+      );
+      final newKey = crypto.deriveKeyBytes(
+        masterPassword: newPassword,
+        masterSalt: newSalt,
+      );
 
-      // Also update stored password in Firestore
       try {
-        final query = await _firestore
-            .collection('users')
-            .where('email', isEqualTo: user.email)
-            .limit(1)
-            .get();
-        if (query.docs.isNotEmpty) {
-          await query.docs.first.reference.update({
-            'password': newPassword,
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
+        if (Get.isRegistered<VaultService>()) {
+          await VaultService.to.reencryptAllItems(
+            oldKey: oldKey,
+            newKey: newKey,
+          );
         }
-      } catch (e) {
-        debugPrint('Failed to update password in Firestore: $e');
+
+        // 3. Update Firebase Auth password
+        await user.updatePassword(newPassword);
+
+        // 4. Persist rotated master_salt only (never store password in Firestore)
+        await _firestore.collection('users').doc(user.uid).set({
+          'user_id': user.uid,
+          'email': user.email,
+          'master_salt': newSalt,
+          'updated_at': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+
+        userProfile.value = {
+          ...?userProfile.value,
+          'master_salt': newSalt,
+        };
+        crypto.setMasterKey(newKey);
+
+        if (Get.isRegistered<VaultService>()) {
+          await VaultService.to.redecryptVaultItems();
+        }
+      } finally {
+        oldKey.fillRange(0, oldKey.length, 0);
+        newKey.fillRange(0, newKey.length, 0);
       }
 
       return (
         success: true,
-        message: 'Your password has been changed successfully.',
+        message: 'Your password has been changed and vault encryption rotated.',
       );
     } on FirebaseAuthException catch (e) {
       String msg = 'Failed to update password.';
@@ -291,62 +413,12 @@ class AuthService extends GetxService {
     }
   }
 
-  // --- Reset Password with OTP Flow ---
+  // --- Reset Password with OTP Flow (Zero-Knowledge: no plaintext password in Firestore) ---
   Future<({bool success, String message})> resetPasswordWithOtp({
     required String email,
     required String newPassword,
   }) async {
-    try {
-      final normalizedEmail = email.trim();
-      final query = await _firestore
-          .collection('users')
-          .where('email', isEqualTo: normalizedEmail)
-          .limit(1)
-          .get();
-
-      if (query.docs.isNotEmpty) {
-        final doc = query.docs.first;
-        final data = doc.data();
-        final oldPassword = data['password'] as String?;
-
-        // If old password exists, sign in to update Firebase Auth user directly
-        if (oldPassword != null && oldPassword.isNotEmpty) {
-          try {
-            final cred = await _auth.signInWithEmailAndPassword(
-              email: normalizedEmail,
-              password: oldPassword,
-            );
-            if (cred.user != null) {
-              await cred.user!.updatePassword(newPassword);
-              await _auth.signOut();
-            }
-          } catch (e) {
-            debugPrint('Could not update Firebase Auth directly: $e');
-          }
-        }
-
-        // Update password in Firestore
-        await doc.reference.update({
-          'password': newPassword,
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-      }
-
-      // Also trigger password reset email in background just in case
-      try {
-        await _auth.sendPasswordResetEmail(email: normalizedEmail);
-      } catch (_) {}
-
-      return (
-        success: true,
-        message: 'Your password has been reset successfully! You can now log in with your new password.',
-      );
-    } catch (e) {
-      return (
-        success: false,
-        message: 'Failed to reset password: ${e.toString()}',
-      );
-    }
+    return sendPasswordResetEmail(email.trim());
   }
 
   // --- Verify Current Password for Session Re-authentication / Auto-Lock ---
@@ -361,12 +433,8 @@ class AuthService extends GetxService {
         return false;
       }
 
-      AuthCredential credential = EmailAuthProvider.credential(
-        email: user.email!,
-        password: password,
-      );
-      await user.reauthenticateWithCredential(credential);
-      return true;
+      final result = await unlockVault(password);
+      return result.success;
     } on FirebaseAuthException catch (e) {
       debugPrint('Re-authentication failed: ${e.code}');
       return false;

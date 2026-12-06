@@ -7,9 +7,12 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import 'app/data/services/auth_service.dart';
-import 'app/data/services/vault_service.dart';
+import 'app/data/services/category_service.dart';
+import 'app/data/services/crypto_service.dart';
 import 'app/data/services/screen_security_service.dart';
 import 'app/data/services/session_security_service.dart';
+import 'app/data/services/settings_service.dart';
+import 'app/data/services/vault_service.dart';
 import 'core/theme/app_colors.dart';
 import 'firebase_options.dart';
 import 'app/routes/app_pages.dart';
@@ -28,6 +31,9 @@ void main() async {
     debugPrint("dotenv load warning: $e");
   }
 
+  // Initialize CryptoService strictly in volatile RAM before Firebase services
+  Get.put(CryptoService(), permanent: true);
+
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
@@ -37,14 +43,24 @@ void main() async {
   }
 
   try {
-    // Initialize our Authentication Service globally
     Get.put(AuthService(), permanent: true);
   } catch (e, stack) {
     debugPrint("AuthService init error: $e\n$stack");
   }
 
   try {
-    // Initialize VaultService globally
+    Get.put(CategoryService(), permanent: true);
+  } catch (e, stack) {
+    debugPrint("CategoryService init error: $e\n$stack");
+  }
+
+  try {
+    Get.put(SettingsService(), permanent: true);
+  } catch (e, stack) {
+    debugPrint("SettingsService init error: $e\n$stack");
+  }
+
+  try {
     Get.put(VaultService(), permanent: true);
   } catch (e, stack) {
     debugPrint("VaultService init error: $e\n$stack");

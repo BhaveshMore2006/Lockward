@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import '../../controllers/home_controller.dart';
 import '../../../../data/services/session_security_service.dart';
+import '../../../../data/services/settings_service.dart';
+import '../../controllers/home_controller.dart';
 
 class SettingsTabView extends GetView<HomeController> {
   const SettingsTabView({super.key});
@@ -35,6 +36,9 @@ class SettingsTabView extends GetView<HomeController> {
               trailing: isSelected ? const Icon(Icons.check_circle, color: Color(0xFF0057FF)) : null,
               onTap: () {
                 sessionService.setAutoLockTimeout(s);
+                if (Get.isRegistered<SettingsService>()) {
+                  SettingsService.to.setAutoLockTimeout(s);
+                }
                 Get.back();
               },
             );
@@ -119,7 +123,7 @@ class SettingsTabView extends GetView<HomeController> {
                         icon: Icons.lock_outline_rounded,
                         color: Colors.blueAccent,
                         title: 'Zero-Knowledge Storage',
-                        desc: 'Secrets are encrypted on-device before transmission.',
+                        desc: 'Secrets are encrypted on-device with AES-256-GCM before transmission.',
                       ),
                       const SizedBox(height: 12),
                       _buildPermissionRow(
@@ -170,9 +174,45 @@ class SettingsTabView extends GetView<HomeController> {
             onTap: controller.lockVaultNow,
           ),
           _buildDivider(),
+          if (Get.isRegistered<SettingsService>()) ...[
+            Obx(() {
+              final s = SettingsService.to.settings.value;
+              return _buildSwitchTile(
+                title: 'Biometric Gate',
+                value: s?.biometricEnabled ?? false,
+                onChanged: (val) => SettingsService.to.toggleBiometric(val),
+              );
+            }),
+            _buildDivider(),
+            Obx(() {
+              final s = SettingsService.to.settings.value;
+              return _buildSwitchTile(
+                title: 'Auto Clear Clipboard',
+                value: s?.clipboardClearEnabled ?? true,
+                onChanged: (val) => SettingsService.to.toggleClipboardClear(val),
+              );
+            }),
+            _buildDivider(),
+            Obx(() {
+              final s = SettingsService.to.settings.value;
+              final theme = s?.themeMode ?? 'Light';
+              return _buildNavTile(
+                title: 'Theme Preference',
+                trailingWidget: Text(
+                  theme,
+                  style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.black87),
+                ),
+                onTap: () {
+                  final newTheme = theme == 'Light' ? 'Dark' : 'Light';
+                  SettingsService.to.setThemeMode(newTheme);
+                },
+              );
+            }),
+            _buildDivider(),
+          ],
           Obx(
             () => _buildSwitchTile(
-              title: 'Sync',
+              title: 'Sync (LWW Firestore)',
               value: controller.syncEnabled.value,
               onChanged: (val) => controller.syncEnabled.value = val,
             ),
@@ -199,7 +239,8 @@ class SettingsTabView extends GetView<HomeController> {
             onTap: () {
               Get.defaultDialog(
                 title: 'Lockward',
-                middleText: 'Lockward is a modern, high-security vault application for storing all your passwords safely.',
+                middleText:
+                    'Lockward is a zero-knowledge, AES-256-GCM authenticated vault with device PBKDF2 RAM derivation and conflict-free LWW sync.',
                 textConfirm: 'Got it',
                 confirmTextColor: Colors.white,
                 buttonColor: Colors.black87,
@@ -218,7 +259,7 @@ class SettingsTabView extends GetView<HomeController> {
           _buildDivider(),
           _buildInfoTile(
             title: 'Version',
-            info: '1.2.2',
+            info: '1.2.2 (Zero-Knowledge)',
           ),
           _buildDivider(),
         ],
@@ -318,7 +359,7 @@ class SettingsTabView extends GetView<HomeController> {
             child: Switch(
               value: value,
               onChanged: onChanged,
-              activeColor: const Color(0xFF0057FF),
+              activeThumbColor: const Color(0xFF0057FF),
               activeTrackColor: const Color(0xFF0057FF).withValues(alpha: 0.4),
             ),
           ),

@@ -1,0 +1,68 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // USERS Table:
+    // - user_id (PK): Firebase UID
+    // - email: string
+    // - master_salt: string (for device PBKDF2)
+    // - created_at: timestamp
+    // ZERO KNOWLEDGE: No master passwords allowed or stored.
+    match /users/{userId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow create: if request.auth != null && request.auth.uid == userId
+                    && request.resource.data.user_id == userId
+                    && !('password' in request.resource.data); // Enforce zero-knowledge!
+      allow update: if request.auth != null && request.auth.uid == userId
+                    && !('password' in request.resource.data);
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // SETTINGS Table (1:1 with USERS):
+    // - setting_id (PK)
+    // - user_id (FK)
+    // - biometric_enabled: bool
+    // - auto_lock_timeout: int (e.g. 30s)
+    // - clipboard_clear_enabled: bool
+    // - theme_mode: string (Light/Dark)
+    match /settings/{settingId} {
+      allow read, write: if request.auth != null &&
+        (request.auth.uid == settingId || request.auth.uid == resource.data.user_id || request.resource.data.user_id == request.auth.uid);
+    }
+
+    // CATEGORIES Table (1:N with VAULT_ITEMS):
+    // - category_id (PK)
+    // - name: string (Logins, Cards, Notes, ...)
+    match /categories/{categoryId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null;
+    }
+
+    // VAULT_ITEMS Table:
+    // - item_id (PK): UUID v4
+    // - user_id (FK)
+    // - category_id (FK)
+    // - website_title: string
+    // - encrypted_payload: AES-256-GCM ciphertext
+    // - nonce: 12-byte initialization vector
+    // - mac_tag: 16-byte GCM tag
+    // - is_favourite: bool
+    // - updated_at: LWW sync timestamp
+    match /vault_items/{itemId} {
+      allow read: if request.auth != null && resource.data.user_id == request.auth.uid;
+      allow create: if request.auth != null && request.resource.data.user_id == request.auth.uid;
+      allow update: if request.auth != null && resource.data.user_id == request.auth.uid
+                    && request.resource.data.user_id == request.auth.uid;
+      allow delete: if request.auth != null && resource.data.user_id == request.auth.uid;
+    }
+
+    // METADATA Table (1:1 with VAULT_ITEMS):
+    // - meta_id (PK)
+    // - item_id (FK)
+    // - detected_package_name: string
+    // - detected_web_domain: string (blind hash)
+    match /metadata/{metaId} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}

@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../data/models/vault_item.dart';
+import '../../../data/services/crypto_service.dart';
 import '../../../data/services/vault_service.dart';
+import '../../../data/services/category_service.dart';
+import '../widgets/unlock_vault_dialog.dart';
 
 class NewRecordView extends StatefulWidget {
   final VaultItem? itemToEdit;
@@ -61,7 +64,7 @@ class _NewRecordViewState extends State<NewRecordView> {
     });
   }
 
-  void _saveRecord() {
+  Future<void> _saveRecord() async {
     final name = nameController.text.trim();
     final userId = userIdController.text.trim();
     final pass = passwordController.text.trim();
@@ -72,29 +75,38 @@ class _NewRecordViewState extends State<NewRecordView> {
       return;
     }
 
+    if (!Get.isRegistered<CryptoService>() || !CryptoService.to.hasMasterKey) {
+      final unlocked = await showUnlockVaultDialog();
+      if (!unlocked) return;
+    }
+
     final newItem = VaultItem(
-      id: widget.itemToEdit?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
-      name: name,
+      itemId: widget.itemToEdit?.itemId ?? '',
+      websiteTitle: name,
       username: userId,
       password: pass,
-      category: selectedCategory,
+      categoryName: selectedCategory,
       link: widget.itemToEdit?.link ?? '${name.toLowerCase().replaceAll(' ', '')}.com',
       autofill: widget.itemToEdit?.autofill ?? true,
       securityStatus: pass.length > 10 ? SecurityStatus.safe : SecurityStatus.weak,
       brandColor: widget.itemToEdit?.brandColor ?? _pickColor(name),
       iconLetter: widget.itemToEdit?.iconLetter ?? (name.isNotEmpty ? name.substring(0, name.length > 2 ? 2 : 1) : 'A'),
-      isFavorite: widget.itemToEdit?.isFavorite ?? false,
+      isFavourite: widget.itemToEdit?.isFavourite ?? false,
     );
 
-    if (widget.itemToEdit != null) {
-      vaultService.updateItem(newItem);
-    } else {
-      vaultService.addItem(newItem);
+    try {
+      if (widget.itemToEdit != null) {
+        await vaultService.updateItem(newItem);
+      } else {
+        await vaultService.addItem(newItem);
+      }
+      Get.back();
+      Get.snackbar('Success', '$name saved to your zero-knowledge vault!',
+          snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.green, colorText: Colors.white);
+    } catch (e) {
+      Get.snackbar('Error', 'Failed to encrypt and save record: $e',
+          snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.redAccent, colorText: Colors.white);
     }
-    
-    Get.back();
-    Get.snackbar('Success', '$name saved to your vault!',
-        snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.green, colorText: Colors.white);
   }
 
   Color _pickColor(String name) {
@@ -158,21 +170,29 @@ class _NewRecordViewState extends State<NewRecordView> {
                 style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.black87),
               ),
               const SizedBox(width: 12),
-              DropdownButton<String>(
-                value: selectedCategory,
-                underline: const SizedBox.shrink(),
-                items: ['Priority', 'Entertainment', 'Work', 'Other'].map((String val) {
-                  return DropdownMenuItem<String>(
-                    value: val,
-                    child: Text(val, style: const TextStyle(fontWeight: FontWeight.w500)),
-                  );
-                }).toList(),
-                onChanged: (newVal) {
-                  if (newVal != null) {
-                    setState(() => selectedCategory = newVal);
-                  }
-                },
-              ),
+              Obx(() {
+                final catService = Get.find<CategoryService>();
+                final catNames = catService.categories.map((c) => c.name).toSet().toList();
+                if (!catNames.contains(selectedCategory) && catNames.isNotEmpty) {
+                  selectedCategory = catNames.first;
+                }
+                return DropdownButton<String>(
+                  value: selectedCategory,
+                  underline: const SizedBox.shrink(),
+                  items: (catNames.isEmpty ? ['Logins', 'Cards', 'Notes', 'Priority', 'Work', 'Entertainment', 'Other'] : catNames)
+                      .map((String val) {
+                    return DropdownMenuItem<String>(
+                      value: val,
+                      child: Text(val, style: const TextStyle(fontWeight: FontWeight.w500)),
+                    );
+                  }).toList(),
+                  onChanged: (newVal) {
+                    if (newVal != null) {
+                      setState(() => selectedCategory = newVal);
+                    }
+                  },
+                );
+              }),
             ],
           ),
           const SizedBox(height: 20),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'auth_service.dart';
+import 'crypto_service.dart';
 import '../../routes/app_pages.dart';
 
 /// Pure Dart Service managing session inactivity detection,
@@ -118,6 +119,9 @@ class SessionSecurityService extends GetxService with WidgetsBindingObserver {
 
     isLocked.value = true;
     _inactivityTimer?.cancel();
+    if (Get.isRegistered<CryptoService>()) {
+      CryptoService.to.wipeMasterKey();
+    }
     if (reason != null) {
       lockReason.value = reason;
     }

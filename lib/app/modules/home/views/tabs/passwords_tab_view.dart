@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../../data/models/vault_item.dart';
+import '../../../../data/services/crypto_service.dart';
 import '../../controllers/home_controller.dart';
+import '../../widgets/unlock_vault_dialog.dart';
 
 class PasswordsTabView extends GetView<HomeController> {
   const PasswordsTabView({super.key});
@@ -45,6 +47,7 @@ class PasswordsTabView extends GetView<HomeController> {
       ),
       body: Obx(() {
         final items = controller.vaultService.items;
+        final isUnlocked = Get.isRegistered<CryptoService>() && CryptoService.to.isUnlocked.value;
 
         if (items.isEmpty) {
           return Center(
@@ -79,6 +82,32 @@ class PasswordsTabView extends GetView<HomeController> {
         return ListView(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           children: [
+            if (!isUnlocked)
+              Container(
+                margin: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF6FF),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFBFDBFE)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.lock_outline_rounded, color: Color(0xFF0057FF)),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Text(
+                        'Vault locked. Unlock to decrypt passwords.',
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Colors.black87),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: showUnlockVaultDialog,
+                      child: const Text('Unlock'),
+                    ),
+                  ],
+                ),
+              ),
             if (priorityItems.isNotEmpty) ...[
               _buildCategoryHeader('Priority'),
               ...priorityItems.map((item) => _buildPasswordTile(item)),
