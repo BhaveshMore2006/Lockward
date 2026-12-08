@@ -149,13 +149,13 @@ class VaultService extends GetxService {
         loadedItems.add(decryptedItem);
       }
 
-      // Check legacy subcollection if root table has no items yet
+      // Sort by LWW updated_at descending and always sync `items` (including empty list)
+      loadedItems.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      items.assignAll(loadedItems);
+
+      // Check legacy subcollection only if root table is empty
       if (loadedItems.isEmpty) {
         _checkAndMigrateLegacyItems(uid);
-      } else {
-        // Sort by LWW updated_at descending
-        loadedItems.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-        items.assignAll(loadedItems);
       }
     }, onError: (e) {
       debugPrint('Error listening to vault_items: $e');
@@ -283,6 +283,7 @@ class VaultService extends GetxService {
     final metaData = {
       'meta_id': metaId,
       'item_id': itemId,
+      'user_id': user.uid,
       'detected_package_name': packageName,
       'detected_web_domain': blindDomain,
     };
@@ -329,6 +330,9 @@ class VaultService extends GetxService {
     // Update METADATA
     final blindDomain = crypto.generateBlindDomainHash(item.link);
     await _firestore.collection('metadata').doc(item.itemId).set({
+      'meta_id': item.metadata?.metaId ?? crypto.generateUuidV4(),
+      'item_id': item.itemId,
+      'user_id': user.uid,
       'detected_web_domain': blindDomain,
     }, SetOptions(merge: true));
   }
@@ -338,8 +342,9 @@ class VaultService extends GetxService {
     final user = _auth.currentUser;
     if (user == null) return;
 
-    await _firestore.collection('vault_items').doc(id).delete();
     await _firestore.collection('metadata').doc(id).delete().catchError((_) {});
+    await _firestore.collection('vault_items').doc(id).delete();
+    items.removeWhere((item) => item.itemId == id);
   }
 
   /// Toggle favourite flag

@@ -1,68 +1,343 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // USERS Table:
-    // - user_id (PK): Firebase UID
-    // - email: string
-    // - master_salt: string (for device PBKDF2)
-    // - created_at: timestamp
-    // ZERO KNOWLEDGE: No master passwords allowed or stored.
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId} (Firebase Auth UID)
+    // Fields:
+    //   - user_id: string (required, immutable, must equal userId)
+    //   - email: string (required, valid email, <= 254 chars)
+    //   - master_salt: string (required, PBKDF2 salt, 16..128 chars)
+    //   - name: string (optional, <= 120 chars)
+    //   - phone: string (optional, <= 32 chars)
+    //   - created_at: timestamp (required on create, immutable, == request.time on create)
+    //   - updated_at: timestamp (optional, == request.time when modified)
+    // Security invariant: NEVER contains 'password' (zero-knowledge).
+    //
+    // Collection: settings
+    // Document ID: {settingId} (1:1 with users, must equal request.auth.uid)
+    // Fields:
+    //   - setting_id: string (required, immutable, must equal settingId)
+    //   - user_id: string (required, immutable, must equal request.auth.uid)
+    //   - biometric_enabled: bool (required)
+    //   - auto_lock_timeout: int (required, 1..86400 seconds)
+    //   - clipboard_clear_enabled: bool (required)
+    //   - theme_mode: string (required, in ['Light', 'Dark', 'System'])
+    //
+    // Collection: categories
+    // Document ID: {categoryId} (predefined shared categories)
+    // Fields:
+    //   - category_id: string (required, must equal categoryId)
+    //   - name: string (required, must match predefined category mapping)
+    //
+    // Collection: vault_items
+    // Document ID: {itemId} (UUID v4)
+    // Fields:
+    //   - item_id: string (required, immutable, must equal itemId, 1..128 chars)
+    //   - user_id: string (required, immutable, must equal request.auth.uid)
+    //   - category_id: string (required, 1..64 chars)
+    //   - website_title: string (required, 1..200 chars)
+    //   - encrypted_payload: string (required, AES-256-GCM base64, 1..65536 chars)
+    //   - nonce: string (required, 12-byte IV base64, 12..64 chars)
+    //   - mac_tag: string (required, 16-byte GCM tag base64, 16..64 chars)
+    //   - is_favourite: bool (required)
+    //   - updated_at: timestamp (required, == request.time)
+    //
+    // Collection: metadata
+    // Document ID: {metaId} (1:1 with vault_items, matches vault_items itemId)
+    // Fields:
+    //   - meta_id: string (required, 1..128 chars)
+    //   - item_id: string (required, immutable, must equal metaId, 1..128 chars)
+    //   - user_id: string (required on new writes, immutable once set, == request.auth.uid)
+    //   - detected_package_name: string (optional, 0..256 chars)
+    //   - detected_web_domain: string (optional, SHA-256 blind hash or empty, 0..128 chars)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() >= 3 &&
+             email.size() <= 254 &&
+             email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+             (request.resource.data[field] is string &&
+              request.resource.data[field].size() >= minLen &&
+              request.resource.data[field].size() <= maxLen);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data, userId) {
+      return !('password' in data) &&
+             hasOnlyAllowedFields([
+               'user_id',
+               'name',
+               'email',
+               'phone',
+               'master_salt',
+               'created_at',
+               'updated_at'
+             ]) &&
+             hasRequiredFields(['user_id', 'email', 'master_salt']) &&
+             data.user_id is string &&
+             data.user_id == userId &&
+             isValidEmail(data.email) &&
+             data.master_salt is string &&
+             data.master_salt.size() >= 16 &&
+             data.master_salt.size() <= 128 &&
+             isValidOptionalString('name', 0, 120) &&
+             isValidOptionalString('phone', 0, 32) &&
+             (!('created_at' in data) || data.created_at is timestamp) &&
+             (!('updated_at' in data) || data.updated_at is timestamp);
+    }
+
+    function isValidSettings(data, settingId) {
+      return hasOnlyAllowedFields([
+               'setting_id',
+               'user_id',
+               'biometric_enabled',
+               'auto_lock_timeout',
+               'clipboard_clear_enabled',
+               'theme_mode'
+             ]) &&
+             hasRequiredFields([
+               'setting_id',
+               'user_id',
+               'biometric_enabled',
+               'auto_lock_timeout',
+               'clipboard_clear_enabled',
+               'theme_mode'
+             ]) &&
+             data.setting_id is string &&
+             data.setting_id == settingId &&
+             data.setting_id.size() >= 1 &&
+             data.setting_id.size() <= 128 &&
+             data.user_id is string &&
+             data.user_id == request.auth.uid &&
+             data.biometric_enabled is bool &&
+             data.auto_lock_timeout is int &&
+             data.auto_lock_timeout >= 1 &&
+             data.auto_lock_timeout <= 86400 &&
+             data.clipboard_clear_enabled is bool &&
+             data.theme_mode is string &&
+             data.theme_mode in ['Light', 'Dark', 'System'];
+    }
+
+    function isValidDefaultCategory(data, categoryId) {
+      return hasOnlyAllowedFields(['category_id', 'name']) &&
+             hasRequiredFields(['category_id', 'name']) &&
+             data.category_id is string &&
+             data.category_id == categoryId &&
+             data.name is string &&
+             (
+               (categoryId == 'cat_logins' && data.name == 'Logins') ||
+               (categoryId == 'cat_cards' && data.name == 'Cards') ||
+               (categoryId == 'cat_notes' && data.name == 'Notes') ||
+               (categoryId == 'cat_priority' && data.name == 'Priority') ||
+               (categoryId == 'cat_entertainment' && data.name == 'Entertainment') ||
+               (categoryId == 'cat_work' && data.name == 'Work') ||
+               (categoryId == 'cat_other' && data.name == 'Other')
+             );
+    }
+
+    function isValidVaultItem(data, itemId) {
+      return hasOnlyAllowedFields([
+               'item_id',
+               'user_id',
+               'category_id',
+               'website_title',
+               'encrypted_payload',
+               'nonce',
+               'mac_tag',
+               'is_favourite',
+               'updated_at'
+             ]) &&
+             hasRequiredFields([
+               'item_id',
+               'user_id',
+               'category_id',
+               'website_title',
+               'encrypted_payload',
+               'nonce',
+               'mac_tag',
+               'is_favourite',
+               'updated_at'
+             ]) &&
+             data.item_id is string &&
+             data.item_id == itemId &&
+             data.item_id.size() >= 1 &&
+             data.item_id.size() <= 128 &&
+             data.user_id is string &&
+             data.user_id == request.auth.uid &&
+             data.category_id is string &&
+             data.category_id.size() >= 1 &&
+             data.category_id.size() <= 64 &&
+             data.website_title is string &&
+             data.website_title.size() >= 1 &&
+             data.website_title.size() <= 200 &&
+             data.encrypted_payload is string &&
+             data.encrypted_payload.size() >= 1 &&
+             data.encrypted_payload.size() <= 65536 &&
+             data.nonce is string &&
+             data.nonce.size() >= 12 &&
+             data.nonce.size() <= 64 &&
+             data.mac_tag is string &&
+             data.mac_tag.size() >= 16 &&
+             data.mac_tag.size() <= 64 &&
+             data.is_favourite is bool &&
+             data.updated_at is timestamp &&
+             data.updated_at == request.time;
+    }
+
+    function isValidMetadata(data, metaId) {
+      return hasOnlyAllowedFields([
+               'meta_id',
+               'item_id',
+               'user_id',
+               'detected_package_name',
+               'detected_web_domain'
+             ]) &&
+             hasRequiredFields(['meta_id', 'item_id', 'user_id']) &&
+             data.meta_id is string &&
+             data.meta_id.size() >= 1 &&
+             data.meta_id.size() <= 128 &&
+             data.item_id is string &&
+             data.item_id == metaId &&
+             data.item_id.size() >= 1 &&
+             data.item_id.size() <= 128 &&
+             data.user_id is string &&
+             data.user_id == request.auth.uid &&
+             isValidOptionalString('detected_package_name', 0, 256) &&
+             isValidOptionalString('detected_web_domain', 0, 128);
+    }
+
+    function ownsParentVaultItem(itemId) {
+      return isAuthenticated() &&
+             exists(/databases/$(database)/documents/vault_items/$(itemId)) &&
+             get(/databases/$(database)/documents/vault_items/$(itemId)).data.user_id == request.auth.uid;
+    }
+
+    function isExistingMetadataOwner(metaId) {
+      return isAuthenticated() && (
+        (resource != null && 'user_id' in resource.data)
+          ? resource.data.user_id == request.auth.uid
+          : ownsParentVaultItem(metaId)
+      );
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // USERS Table (Zero-Knowledge: no password field permitted)
     match /users/{userId} {
-      allow read: if request.auth != null && request.auth.uid == userId;
-      allow create: if request.auth != null && request.auth.uid == userId
-                    && request.resource.data.user_id == userId
-                    && !('password' in request.resource.data); // Enforce zero-knowledge!
-      allow update: if request.auth != null && request.auth.uid == userId
-                    && !('password' in request.resource.data);
-      allow delete: if request.auth != null && request.auth.uid == userId;
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                    isValidUser(request.resource.data, userId) &&
+                    'created_at' in request.resource.data &&
+                    request.resource.data.created_at == request.time &&
+                    (!('updated_at' in request.resource.data) ||
+                     request.resource.data.updated_at == request.time);
+      allow update: if isOwner(userId) &&
+                    isValidUser(request.resource.data, userId) &&
+                    (!('user_id' in resource.data) ||
+                     request.resource.data.user_id == resource.data.user_id) &&
+                    (!('created_at' in resource.data)
+                      ? !('created_at' in request.resource.data)
+                      : request.resource.data.created_at == resource.data.created_at) &&
+                    (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['updated_at']) ||
+                     request.resource.data.updated_at == request.time);
+      allow delete: if isOwner(userId);
     }
 
-    // SETTINGS Table (1:1 with USERS):
-    // - setting_id (PK)
-    // - user_id (FK)
-    // - biometric_enabled: bool
-    // - auto_lock_timeout: int (e.g. 30s)
-    // - clipboard_clear_enabled: bool
-    // - theme_mode: string (Light/Dark)
+    // SETTINGS Table (1:1 with USERS, document ID == Firebase UID)
     match /settings/{settingId} {
-      allow read, write: if request.auth != null &&
-        (request.auth.uid == settingId || request.auth.uid == resource.data.user_id || request.resource.data.user_id == request.auth.uid);
+      allow read: if isOwner(settingId) &&
+                  (resource == null || resource.data.user_id == request.auth.uid);
+      allow create: if isOwner(settingId) &&
+                    isValidSettings(request.resource.data, settingId);
+      allow update: if isOwner(settingId) &&
+                    resource.data.user_id == request.auth.uid &&
+                    isValidSettings(request.resource.data, settingId) &&
+                    areImmutableFieldsUnchanged(['setting_id', 'user_id']);
+      allow delete: if isOwner(settingId) &&
+                    resource.data.user_id == request.auth.uid;
     }
 
-    // CATEGORIES Table (1:N with VAULT_ITEMS):
-    // - category_id (PK)
-    // - name: string (Logins, Cards, Notes, ...)
+    // CATEGORIES Table (Predefined shared categories; seed-once only)
     match /categories/{categoryId} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null;
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+                    !exists(/databases/$(database)/documents/categories/$(categoryId)) &&
+                    isValidDefaultCategory(request.resource.data, categoryId);
+      allow update: if false;
+      allow delete: if false;
     }
 
-    // VAULT_ITEMS Table:
-    // - item_id (PK): UUID v4
-    // - user_id (FK)
-    // - category_id (FK)
-    // - website_title: string
-    // - encrypted_payload: AES-256-GCM ciphertext
-    // - nonce: 12-byte initialization vector
-    // - mac_tag: 16-byte GCM tag
-    // - is_favourite: bool
-    // - updated_at: LWW sync timestamp
+    // VAULT_ITEMS Table (Owner-only encrypted credentials)
     match /vault_items/{itemId} {
-      allow read: if request.auth != null && resource.data.user_id == request.auth.uid;
-      allow create: if request.auth != null && request.resource.data.user_id == request.auth.uid;
-      allow update: if request.auth != null && resource.data.user_id == request.auth.uid
-                    && request.resource.data.user_id == request.auth.uid;
-      allow delete: if request.auth != null && resource.data.user_id == request.auth.uid;
+      allow read: if isAuthenticated() &&
+                  resource.data.user_id == request.auth.uid;
+      allow create: if isAuthenticated() &&
+                    isValidVaultItem(request.resource.data, itemId);
+      allow update: if isAuthenticated() &&
+                    resource.data.user_id == request.auth.uid &&
+                    isValidVaultItem(request.resource.data, itemId) &&
+                    areImmutableFieldsUnchanged(['user_id', 'item_id']);
+      allow delete: if isAuthenticated() &&
+                    resource.data.user_id == request.auth.uid;
     }
 
-    // METADATA Table (1:1 with VAULT_ITEMS):
-    // - meta_id (PK)
-    // - item_id (FK)
-    // - detected_package_name: string
-    // - detected_web_domain: string (blind hash)
+    // METADATA Table (1:1 with VAULT_ITEMS, owner-only)
     match /metadata/{metaId} {
-      allow read, write: if request.auth != null;
+      allow read: if isExistingMetadataOwner(metaId);
+      allow create: if ownsParentVaultItem(metaId) &&
+                    isValidMetadata(request.resource.data, metaId);
+      allow update: if isExistingMetadataOwner(metaId) &&
+                    isValidMetadata(request.resource.data, metaId) &&
+                    areImmutableFieldsUnchanged(['item_id']) &&
+                    (!('user_id' in resource.data) ||
+                     request.resource.data.user_id == resource.data.user_id);
+      allow delete: if isExistingMetadataOwner(metaId);
+    }
+
+    // Default deny for all other paths and subcollections
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

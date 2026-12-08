@@ -74,12 +74,19 @@ class _PasswordDetailsViewState extends State<PasswordDetailsView> {
       textCancel: 'Cancel',
       confirmTextColor: Colors.white,
       buttonColor: Colors.redAccent,
-      onConfirm: () {
-        vaultService.deleteItem(item.id);
+      onConfirm: () async {
         Get.back(); // close dialog
         Get.back(); // go back to previous screen
-        Get.snackbar('Deleted', '${item.name} removed from vault',
-            snackPosition: SnackPosition.BOTTOM);
+        try {
+          await vaultService.deleteItem(item.id);
+          Get.snackbar('Deleted', '${item.name} removed from vault',
+              snackPosition: SnackPosition.BOTTOM);
+        } catch (e) {
+          Get.snackbar('Error', 'Failed to delete ${item.name}: $e',
+              snackPosition: SnackPosition.BOTTOM,
+              backgroundColor: Colors.redAccent,
+              colorText: Colors.white);
+        }
       },
     );
   }

@@ -121,9 +121,26 @@ class AuthService extends GetxService {
     final doc = await userRef.get();
     final existingData = doc.data();
     if (existingData != null) {
-      userProfile.value = existingData;
+      final cleaned = Map<String, dynamic>.from(existingData)..remove('password');
+      userProfile.value = cleaned;
       final existingSalt = existingData['master_salt'] as String?;
+      final hasLegacyFields = existingData.containsKey('password') ||
+          existingData.containsKey('uid') ||
+          existingData.containsKey('createdAt') ||
+          existingData.containsKey('updatedAt');
       if (existingSalt != null && existingSalt.isNotEmpty) {
+        if (hasLegacyFields) {
+          await userRef.set(
+            {
+              'user_id': uid,
+              if (existingData.containsKey('password')) 'password': FieldValue.delete(),
+              if (existingData.containsKey('uid')) 'uid': FieldValue.delete(),
+              if (existingData.containsKey('createdAt')) 'createdAt': FieldValue.delete(),
+              if (existingData.containsKey('updatedAt')) 'updatedAt': FieldValue.delete(),
+            },
+            SetOptions(merge: true),
+          );
+        }
         return existingSalt;
       }
     }
@@ -133,15 +150,24 @@ class AuthService extends GetxService {
       'user_id': uid,
       'email': email,
       'master_salt': generatedSalt,
+      if (existingData != null && existingData.containsKey('password'))
+        'password': FieldValue.delete(),
+      if (existingData != null && existingData.containsKey('uid'))
+        'uid': FieldValue.delete(),
+      if (existingData != null && existingData.containsKey('createdAt'))
+        'createdAt': FieldValue.delete(),
+      if (existingData != null && existingData.containsKey('updatedAt'))
+        'updatedAt': FieldValue.delete(),
       if (!doc.exists) 'created_at': FieldValue.serverTimestamp(),
     };
     await userRef.set(updateData, SetOptions(merge: true));
-    userProfile.value = {
+    final updatedProfile = <String, dynamic>{
       ...?existingData,
       'user_id': uid,
       'email': email,
       'master_salt': generatedSalt,
-    };
+    }..remove('password');
+    userProfile.value = updatedProfile;
     return generatedSalt;
   }
 

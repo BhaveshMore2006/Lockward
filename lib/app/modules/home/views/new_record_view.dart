@@ -77,7 +77,7 @@ class _NewRecordViewState extends State<NewRecordView> {
 
     if (!Get.isRegistered<CryptoService>() || !CryptoService.to.hasMasterKey) {
       final unlocked = await showUnlockVaultDialog();
-      if (!unlocked) return;
+      if (!unlocked || !mounted) return;
     }
 
     final newItem = VaultItem(
@@ -100,10 +100,12 @@ class _NewRecordViewState extends State<NewRecordView> {
       } else {
         await vaultService.addItem(newItem);
       }
+      if (!mounted) return;
       Get.back();
       Get.snackbar('Success', '$name saved to your zero-knowledge vault!',
           snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.green, colorText: Colors.white);
     } catch (e) {
+      if (!mounted) return;
       Get.snackbar('Error', 'Failed to encrypt and save record: $e',
           snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.redAccent, colorText: Colors.white);
     }

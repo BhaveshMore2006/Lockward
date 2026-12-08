@@ -1,6 +1,8 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:lockward/app/data/services/crypto_service.dart';
+import 'package:lockward/app/modules/home/widgets/unlock_vault_dialog.dart';
 
 void main() {
   setUp(() {
@@ -120,6 +122,39 @@ void main() {
       final h2 = crypto.generateBlindDomainHash('example.com/account');
       expect(h1, isNotEmpty);
       expect(h1, equals(h2));
+    });
+  });
+
+  group('UnlockVaultDialog lifecycle', () {
+    testWidgets('opens, accepts input, and closes cleanly without controller disposal errors', (tester) async {
+      Get.testMode = true;
+      bool? dialogResult;
+
+      await tester.pumpWidget(
+        GetMaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () async {
+                  dialogResult = await showUnlockVaultDialog();
+                },
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Unlock Your Vault'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'my-master-pass');
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(dialogResult, isFalse);
+      expect(find.text('Unlock Your Vault'), findsNothing);
     });
   });
 }

@@ -74,10 +74,7 @@ void main() async {
   }
 
   runApp(
-    DevicePreview(
-      enabled: !kReleaseMode,
-      builder: (context) => const LockwardApp(),
-    ),
+    LockwardApp()
   );
 }
 
