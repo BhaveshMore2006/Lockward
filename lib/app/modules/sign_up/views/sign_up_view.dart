@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../controllers/sign_up_controller.dart';
 
 class SignUpView extends GetView<SignUpController> {
@@ -9,19 +10,22 @@ class SignUpView extends GetView<SignUpController> {
 
   @override
   Widget build(BuildContext context) {
+    final primaryText = AppTheme.textPrimary(context);
+    final secondaryText = AppTheme.textSecondary(context);
+
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black),
+          icon: Icon(Icons.arrow_back, color: primaryText),
           onPressed: () => Get.back(),
         ),
       ),
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: AppColors.backgroundGradient,
+        decoration: BoxDecoration(
+          gradient: AppTheme.authGradient(context),
         ),
         child: SafeArea(
           child: Center(
@@ -46,21 +50,21 @@ class SignUpView extends GetView<SignUpController> {
                     ),
                   ),
                   const SizedBox(height: 32),
-                  const Text(
+                  Text(
                     'Create Account',
                     style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.textDark,
+                      color: primaryText,
                     ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  Text(
                     'Sign up to get started',
                     style: TextStyle(
                       fontSize: 16,
-                      color: Colors.black,
+                      color: secondaryText,
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -68,27 +72,27 @@ class SignUpView extends GetView<SignUpController> {
                   TextField(
                     controller: controller.nameController,
                     keyboardType: TextInputType.name,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Full Name',
-                      prefixIcon: Icon(Icons.person_outline,  color: Colors.black),
+                      prefixIcon: Icon(Icons.person_outline, color: primaryText),
                     ),
                   ),
                   const SizedBox(height: 16),
                   TextField(
                     controller: controller.emailController,
                     keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Email',
-                      prefixIcon: Icon(Icons.email_outlined, color: Colors.black),
+                      prefixIcon: Icon(Icons.email_outlined, color: primaryText),
                     ),
                   ),
                   const SizedBox(height: 16),
                   TextField(
                     controller: controller.phoneController,
                     keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Phone Number',
-                      prefixIcon: Icon(Icons.phone_outlined,  color: Colors.black),
+                      prefixIcon: Icon(Icons.phone_outlined, color: primaryText),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -98,13 +102,13 @@ class SignUpView extends GetView<SignUpController> {
                       obscureText: !controller.isPasswordVisible.value,
                       decoration: InputDecoration(
                         labelText: 'Password',
-                        prefixIcon: const Icon(Icons.lock_outline, color: Colors.black),
+                        prefixIcon: Icon(Icons.lock_outline, color: primaryText),
                         suffixIcon: IconButton(
                           icon: Icon(
                             controller.isPasswordVisible.value
                                 ? Icons.visibility
                                 : Icons.visibility_off,
-                            color: Colors.black,
+                            color: primaryText,
                           ),
                           onPressed: controller.togglePasswordVisibility,
                         ),
@@ -146,9 +150,9 @@ class SignUpView extends GetView<SignUpController> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Text(
+                      Text(
                         "Already have an account? ",
-                        style: TextStyle(color: Colors.black),
+                        style: TextStyle(color: AppTheme.isDark(context) ? Colors.white70 : Colors.black),
                       ),
                       TextButton(
                         onPressed: () => Get.back(),

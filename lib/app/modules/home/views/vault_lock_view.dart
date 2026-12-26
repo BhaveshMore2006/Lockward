@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../data/services/auth_service.dart';
 import '../../../data/services/session_security_service.dart';
 import '../../../routes/app_pages.dart';
@@ -81,11 +82,13 @@ class _VaultLockViewState extends State<VaultLockView> {
     final authService = Get.isRegistered<AuthService>() ? Get.find<AuthService>() : null;
     final userName = authService?.userName ?? 'User';
     final userEmail = authService?.userEmail ?? '';
+    final primaryText = AppTheme.textPrimary(context);
+    final secondaryText = AppTheme.textSecondary(context);
+    final primaryColor = Theme.of(context).colorScheme.primary;
 
     return PopScope(
       canPop: false, // Disallow bypassing via Android back button or gesture
       child: Scaffold(
-        backgroundColor: Colors.white,
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -98,34 +101,34 @@ class _VaultLockViewState extends State<VaultLockView> {
                     width: 90,
                     height: 90,
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.1),
+                      color: primaryColor.withValues(alpha: 0.12),
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: AppColors.primary.withValues(alpha: 0.25),
+                          color: primaryColor.withValues(alpha: 0.25),
                           blurRadius: 24,
                           spreadRadius: 4,
                           offset: const Offset(0, 8),
                         ),
                       ],
                     ),
-                    child: const Center(
+                    child: Center(
                       child: Icon(
                         Icons.lock_rounded,
                         size: 46,
-                        color: AppColors.primary,
+                        color: primaryColor,
                       ),
                     ),
                   ),
                   const SizedBox(height: 24),
 
                   // Header
-                  const Text(
+                  Text(
                     'Vault Locked',
                     style: TextStyle(
                       fontSize: 26,
                       fontWeight: FontWeight.bold,
-                      color: Colors.black87,
+                      color: primaryText,
                       letterSpacing: -0.5,
                     ),
                   ),
@@ -136,7 +139,7 @@ class _VaultLockViewState extends State<VaultLockView> {
                       SessionSecurityService.to.lockReason.value,
                       style: TextStyle(
                         fontSize: 14,
-                        color: Colors.grey.shade600,
+                        color: secondaryText,
                       ),
                       textAlign: TextAlign.center,
                     );
@@ -147,7 +150,7 @@ class _VaultLockViewState extends State<VaultLockView> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF3F4F6),
+                      color: AppTheme.mutedSurface(context),
                       borderRadius: BorderRadius.circular(30),
                     ),
                     child: Row(
@@ -155,7 +158,7 @@ class _VaultLockViewState extends State<VaultLockView> {
                       children: [
                         CircleAvatar(
                           radius: 14,
-                          backgroundColor: AppColors.primary,
+                          backgroundColor: primaryColor,
                           child: Text(
                             userName.isNotEmpty ? userName[0].toUpperCase() : 'U',
                             style: const TextStyle(
@@ -169,10 +172,10 @@ class _VaultLockViewState extends State<VaultLockView> {
                         Flexible(
                           child: Text(
                             userEmail.isNotEmpty ? '$userName ($userEmail)' : userName,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: Colors.black87,
+                              color: primaryText,
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -190,11 +193,11 @@ class _VaultLockViewState extends State<VaultLockView> {
                     decoration: InputDecoration(
                       labelText: 'Master / Account Password',
                       hintText: 'Enter password to unlock',
-                      prefixIcon: const Icon(Icons.password_rounded, color: Colors.black87),
+                      prefixIcon: Icon(Icons.password_rounded, color: primaryText),
                       suffixIcon: IconButton(
                         icon: Icon(
                           _isPasswordVisible ? Icons.visibility_off : Icons.visibility,
-                          color: Colors.black54,
+                          color: secondaryText,
                         ),
                         onPressed: () {
                           setState(() {
@@ -206,7 +209,7 @@ class _VaultLockViewState extends State<VaultLockView> {
                         borderRadius: BorderRadius.circular(14),
                       ),
                       filled: true,
-                      fillColor: const Color(0xFFF9FAFC),
+                      fillColor: AppTheme.subtleSurface(context),
                     ),
                   ),
 

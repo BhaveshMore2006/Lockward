@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../../../core/theme/app_theme.dart';
 import '../../../../data/models/vault_item.dart';
 import '../../controllers/home_controller.dart';
 
@@ -9,28 +10,29 @@ class AnalysisTabView extends GetView<HomeController> {
 
   @override
   Widget build(BuildContext context) {
+    final primaryText = AppTheme.textPrimary(context);
+    final secondaryText = AppTheme.textSecondary(context);
+    final border = AppTheme.border(context);
+
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
         leading: IconButton(
           icon: Container(
             width: 38,
             height: 38,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.black12, width: 1.2),
+              border: Border.all(color: border, width: 1.2),
             ),
-            child: const Icon(Icons.person_outline_rounded, color: Colors.black87, size: 22),
+            child: Icon(Icons.person_outline_rounded, color: primaryText, size: 22),
           ),
           onPressed: controller.navigateToProfile,
         ),
         centerTitle: true,
-        title: const Text(
+        title: Text(
           'Security',
           style: TextStyle(
-            color: Colors.black,
+            color: primaryText,
             fontWeight: FontWeight.w700,
             fontSize: 22,
             letterSpacing: -0.3,
@@ -38,7 +40,7 @@ class AnalysisTabView extends GetView<HomeController> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.add_rounded, color: Colors.black, size: 30),
+            icon: Icon(Icons.add_rounded, color: primaryText, size: 30),
             onPressed: controller.navigateToNewRecord,
           ),
           const SizedBox(width: 8),
@@ -64,8 +66,8 @@ class AnalysisTabView extends GetView<HomeController> {
                 child: CustomPaint(
                   painter: _DonutChartPainter(
                     percentage: score / 100,
-                    strokeColor: Colors.black87,
-                    trackColor: Colors.black12,
+                    strokeColor: primaryText,
+                    trackColor: border,
                   ),
                   child: Center(
                     child: Column(
@@ -73,10 +75,10 @@ class AnalysisTabView extends GetView<HomeController> {
                       children: [
                         Text(
                           '$score%',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 26,
                             fontWeight: FontWeight.w800,
-                            color: Colors.black87,
+                            color: primaryText,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -84,7 +86,7 @@ class AnalysisTabView extends GetView<HomeController> {
                           '$score% secured',
                           style: TextStyle(
                             fontSize: 12,
-                            color: Colors.grey.shade600,
+                            color: secondaryText,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -101,6 +103,7 @@ class AnalysisTabView extends GetView<HomeController> {
               children: [
                 Expanded(
                   child: _buildStatCard(
+                    context: context,
                     number: '$safeCount',
                     label: 'Safe',
                     color: const Color(0xFF10B981),
@@ -109,6 +112,7 @@ class AnalysisTabView extends GetView<HomeController> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: _buildStatCard(
+                    context: context,
                     number: '$weakCount',
                     label: 'Weak',
                     color: const Color(0xFFF59E0B),
@@ -117,6 +121,7 @@ class AnalysisTabView extends GetView<HomeController> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: _buildStatCard(
+                    context: context,
                     number: '$riskCount',
                     label: 'Risk',
                     color: const Color(0xFFEF4444),
@@ -127,18 +132,18 @@ class AnalysisTabView extends GetView<HomeController> {
             const SizedBox(height: 32),
 
             // Analysis Section Header
-            const Text(
+            Text(
               'Analysis',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
-                color: Colors.black87,
+                color: primaryText,
               ),
             ),
             const SizedBox(height: 12),
 
             // List of Accounts
-            ...items.map((item) => _buildAnalysisTile(item)),
+            ...items.map((item) => _buildAnalysisTile(context, item)),
             const SizedBox(height: 24),
           ],
         );
@@ -147,19 +152,21 @@ class AnalysisTabView extends GetView<HomeController> {
   }
 
   Widget _buildStatCard({
+    required BuildContext context,
     required String number,
     required String label,
     required Color color,
   }) {
+    final isDark = AppTheme.isDark(context);
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.black.withValues(alpha: 0.08), width: 1.2),
+        border: Border.all(color: AppTheme.border(context), width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -169,10 +176,10 @@ class AnalysisTabView extends GetView<HomeController> {
         children: [
           Text(
             number,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w800,
-              color: Colors.black87,
+              color: AppTheme.textPrimary(context),
             ),
           ),
           const SizedBox(height: 4),
@@ -193,7 +200,7 @@ class AnalysisTabView extends GetView<HomeController> {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
-                  color: Colors.grey.shade600,
+                  color: AppTheme.textSecondary(context),
                 ),
               ),
             ],
@@ -203,7 +210,7 @@ class AnalysisTabView extends GetView<HomeController> {
     );
   }
 
-  Widget _buildAnalysisTile(VaultItem item) {
+  Widget _buildAnalysisTile(BuildContext context, VaultItem item) {
     Color badgeColor;
     String statusText;
 
@@ -256,10 +263,10 @@ class AnalysisTabView extends GetView<HomeController> {
                 children: [
                   Text(
                     item.name,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
-                      color: Colors.black87,
+                      color: AppTheme.textPrimary(context),
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -267,7 +274,7 @@ class AnalysisTabView extends GetView<HomeController> {
                     item.username,
                     style: TextStyle(
                       fontSize: 13,
-                      color: Colors.grey.shade600,
+                      color: AppTheme.textSecondary(context),
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -280,7 +287,7 @@ class AnalysisTabView extends GetView<HomeController> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: badgeColor.withValues(alpha: 0.1),
+                color: badgeColor.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
@@ -295,9 +302,9 @@ class AnalysisTabView extends GetView<HomeController> {
             const SizedBox(width: 8),
 
             // Chevron
-            const Icon(
+            Icon(
               Icons.chevron_right_rounded,
-              color: Colors.black26,
+              color: AppTheme.iconMuted(context),
               size: 22,
             ),
           ],
@@ -349,6 +356,8 @@ class _DonutChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _DonutChartPainter oldDelegate) {
-    return oldDelegate.percentage != percentage;
+    return oldDelegate.percentage != percentage ||
+        oldDelegate.strokeColor != strokeColor ||
+        oldDelegate.trackColor != trackColor;
   }
 }

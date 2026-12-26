@@ -5,17 +5,22 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 /// - email: User email address
 /// - master_salt: Unique salt for PBKDF2 (generated on signup)
 /// - created_at: Registration timestamp
+/// - name, phone: Optional profile fields for ProfilePageView
 class UserModel {
   final String userId;
   final String email;
   final String masterSalt;
   final DateTime createdAt;
+  final String name;
+  final String phone;
 
   UserModel({
     required this.userId,
     required this.email,
     required this.masterSalt,
     required this.createdAt,
+    this.name = '',
+    this.phone = '',
   });
 
   Map<String, dynamic> toMap() {
@@ -24,6 +29,8 @@ class UserModel {
       'email': email,
       'master_salt': masterSalt,
       'created_at': Timestamp.fromDate(createdAt),
+      if (name.isNotEmpty) 'name': name,
+      if (phone.isNotEmpty) 'phone': phone,
     };
   }
 
@@ -39,6 +46,8 @@ class UserModel {
       email: map['email'] ?? '',
       masterSalt: map['master_salt'] ?? '',
       createdAt: parseDate(map['created_at'] ?? map['createdAt']),
+      name: map['name'] ?? '',
+      phone: map['phone'] ?? '',
     );
   }
 }

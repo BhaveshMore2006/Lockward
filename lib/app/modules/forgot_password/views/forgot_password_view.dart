@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../controllers/forgot_password_controller.dart';
 
 class ForgotPasswordView extends GetView<ForgotPasswordController> {
@@ -9,10 +10,16 @@ class ForgotPasswordView extends GetView<ForgotPasswordController> {
 
   @override
   Widget build(BuildContext context) {
+    final primaryText = AppTheme.textPrimary(context);
+    final secondaryText = AppTheme.textSecondary(context);
+    final border = AppTheme.border(context);
+    final fill = AppTheme.subtleSurface(context);
+    final primaryColor = Theme.of(context).colorScheme.primary;
+
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: AppColors.backgroundGradient,
+        decoration: BoxDecoration(
+          gradient: AppTheme.authGradient(context),
         ),
         child: SafeArea(
           child: Center(
@@ -34,12 +41,12 @@ class ForgotPasswordView extends GetView<ForgotPasswordController> {
                           height: 100,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: AppColors.primary.withValues(alpha: 0.1),
+                            color: primaryColor.withValues(alpha: 0.1),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.lock_reset_rounded,
                             size: 60,
-                            color: AppColors.primary,
+                            color: primaryColor,
                           ),
                         );
                       },
@@ -48,21 +55,21 @@ class ForgotPasswordView extends GetView<ForgotPasswordController> {
                   const SizedBox(height: 32),
 
                   // Titles
-                  const Text(
+                  Text(
                     'Forgot Password',
                     style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.textDark,
+                      color: primaryText,
                     ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  Text(
                     'Enter your registered email address to receive a 4-digit OTP code to reset your password.',
                     style: TextStyle(
                       fontSize: 15,
-                      color: AppColors.textGrey,
+                      color: secondaryText,
                       height: 1.4,
                     ),
                     textAlign: TextAlign.center,
@@ -75,21 +82,21 @@ class ForgotPasswordView extends GetView<ForgotPasswordController> {
                     keyboardType: TextInputType.emailAddress,
                     decoration: InputDecoration(
                       labelText: 'Email Address',
-                      prefixIcon: const Icon(Icons.email_outlined, color: Colors.black87),
+                      prefixIcon: Icon(Icons.email_outlined, color: primaryText),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Colors.black),
+                        borderSide: BorderSide(color: border),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Colors.black),
+                        borderSide: BorderSide(color: border),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: AppColors.primary, width: 2),
+                        borderSide: BorderSide(color: primaryColor, width: 2),
                       ),
                       filled: true,
-                      fillColor: Colors.grey.shade50,
+                      fillColor: fill,
                     ),
                   ),
                   const SizedBox(height: 28),
@@ -128,7 +135,7 @@ class ForgotPasswordView extends GetView<ForgotPasswordController> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.arrow_back_rounded, size: 18, color: Colors.black87),
+                      Icon(Icons.arrow_back_rounded, size: 18, color: Colors.white),
                       const SizedBox(width: 4),
                       TextButton(
                         onPressed: () => Get.back(),

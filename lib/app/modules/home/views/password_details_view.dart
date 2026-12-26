@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../data/models/vault_item.dart';
 import '../../../data/services/crypto_service.dart';
 import '../../../data/services/vault_service.dart';
@@ -101,18 +102,20 @@ class _PasswordDetailsViewState extends State<PasswordDetailsView> {
           body: const Center(child: Text('Record not found')),
         );
       }
+      final primaryText = AppTheme.textPrimary(context);
+      final secondaryText = AppTheme.textSecondary(context);
+      final border = AppTheme.border(context);
+      final primaryColor = Theme.of(context).colorScheme.primary;
+
       return Scaffold(
-        backgroundColor: Colors.white,
         appBar: AppBar(
-          backgroundColor: Colors.white,
-          elevation: 0,
           leadingWidth: 100,
           leading: TextButton.icon(
             onPressed: () => Get.back(),
-            icon: const Icon(Icons.arrow_back_rounded, color: Colors.black87, size: 20),
-            label: const Text(
+            icon: Icon(Icons.arrow_back_rounded, color: primaryText, size: 20),
+            label: Text(
               'back',
-              style: TextStyle(color: Colors.black87, fontSize: 16, fontWeight: FontWeight.w500),
+              style: TextStyle(color: primaryText, fontSize: 16, fontWeight: FontWeight.w500),
             ),
           ),
           actions: [
@@ -121,7 +124,7 @@ class _PasswordDetailsViewState extends State<PasswordDetailsView> {
               return IconButton(
                 icon: Icon(
                   isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                  color: isFav ? Colors.redAccent : Colors.black54,
+                  color: isFav ? Colors.redAccent : secondaryText,
                   size: 24,
                 ),
                 onPressed: () {
@@ -131,7 +134,7 @@ class _PasswordDetailsViewState extends State<PasswordDetailsView> {
               );
             }),
             IconButton(
-              icon: const Icon(Icons.edit_outlined, color: Colors.black54, size: 24),
+              icon: Icon(Icons.edit_outlined, color: secondaryText, size: 24),
               onPressed: () {
                 Get.to(() => NewRecordView(itemToEdit: item));
               },
@@ -180,10 +183,10 @@ class _PasswordDetailsViewState extends State<PasswordDetailsView> {
                   const SizedBox(height: 16),
                   Text(
                     item.name,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.w700,
-                      color: Colors.black87,
+                      color: primaryText,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -191,7 +194,7 @@ class _PasswordDetailsViewState extends State<PasswordDetailsView> {
                     item.username,
                     style: TextStyle(
                       fontSize: 14,
-                      color: Colors.grey.shade600,
+                      color: secondaryText,
                     ),
                   ),
                 ],
@@ -202,16 +205,16 @@ class _PasswordDetailsViewState extends State<PasswordDetailsView> {
             // Details & Settings Header
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: const [
+              children: [
                 Text(
                   'Details & settings',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: Colors.black87,
+                    color: primaryText,
                   ),
                 ),
-                Icon(Icons.keyboard_arrow_down_rounded, color: Colors.black54),
+                Icon(Icons.keyboard_arrow_down_rounded, color: secondaryText),
               ],
             ),
             const SizedBox(height: 16),
@@ -220,49 +223,53 @@ class _PasswordDetailsViewState extends State<PasswordDetailsView> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFFF9FAFC),
+                color: AppTheme.subtleSurface(context),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.black.withValues(alpha: 0.06)),
+                border: Border.all(color: border),
               ),
               child: Column(
                 children: [
                   // Link
                   _buildDetailRow(
+                    context: context,
                     label: 'Link',
                     valueWidget: Text(
                       item.link,
-                      style: const TextStyle(
-                        color: Color(0xFF0057FF),
+                      style: TextStyle(
+                        color: primaryColor,
                         fontWeight: FontWeight.w600,
                         decoration: TextDecoration.underline,
                       ),
                     ),
                   ),
-                  const Divider(height: 24, color: Colors.black12),
+                  Divider(height: 24, color: border),
 
                   // User ID
                   _buildDetailRow(
+                    context: context,
                     label: 'User id',
                     valueWidget: Text(
                       item.username,
-                      style: TextStyle(color: Colors.grey.shade700, fontWeight: FontWeight.w500),
+                      style: TextStyle(color: secondaryText, fontWeight: FontWeight.w500),
                     ),
                   ),
-                  const Divider(height: 24, color: Colors.black12),
+                  Divider(height: 24, color: border),
 
                   // Password with reveal eye & 30s auto-mask
                   _buildDetailRow(
+                    context: context,
                     label: 'Password',
                     valueWidget: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
                           isPasswordVisible ? item.password : '••••••••••••',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'monospace',
                             fontWeight: FontWeight.w600,
                             fontSize: 15,
                             letterSpacing: 1.2,
+                            color: primaryText,
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -271,16 +278,17 @@ class _PasswordDetailsViewState extends State<PasswordDetailsView> {
                           child: Icon(
                             isPasswordVisible ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                             size: 18,
-                            color: Colors.grey.shade600,
+                            color: secondaryText,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const Divider(height: 24, color: Colors.black12),
+                  Divider(height: 24, color: border),
 
                   // Autofill
                   _buildDetailRow(
+                    context: context,
                     label: 'Autofill',
                     valueWidget: Transform.scale(
                       scale: 0.8,
@@ -294,7 +302,7 @@ class _PasswordDetailsViewState extends State<PasswordDetailsView> {
                           final updated = item.copyWith(autofill: val);
                           await vaultService.updateItem(updated);
                         },
-                        activeThumbColor: const Color(0xFF0057FF),
+                        activeThumbColor: primaryColor,
                       ),
                     ),
                   ),
@@ -311,12 +319,12 @@ class _PasswordDetailsViewState extends State<PasswordDetailsView> {
                     onPressed: () => vaultService.copyPassword(item.password, title: item.name),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      side: const BorderSide(color: Colors.black26),
+                      side: BorderSide(color: border),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
-                    child: const Text(
+                    child: Text(
                       'Copy password',
-                      style: TextStyle(color: Colors.black87, fontWeight: FontWeight.w600, fontSize: 13),
+                      style: TextStyle(color: primaryText, fontWeight: FontWeight.w600, fontSize: 13),
                     ),
                   ),
                 ),
@@ -326,12 +334,12 @@ class _PasswordDetailsViewState extends State<PasswordDetailsView> {
                     onPressed: () => Get.to(() => NewRecordView(itemToEdit: item)),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      side: const BorderSide(color: Colors.black26),
+                      side: BorderSide(color: border),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
-                    child: const Text(
+                    child: Text(
                       'Change password',
-                      style: TextStyle(color: Colors.black87, fontWeight: FontWeight.w600, fontSize: 13),
+                      style: TextStyle(color: primaryText, fontWeight: FontWeight.w600, fontSize: 13),
                     ),
                   ),
                 ),
@@ -343,16 +351,20 @@ class _PasswordDetailsViewState extends State<PasswordDetailsView> {
     });
   }
 
-  Widget _buildDetailRow({required String label, required Widget valueWidget}) {
+  Widget _buildDetailRow({
+    required BuildContext context,
+    required String label,
+    required Widget valueWidget,
+  }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w500,
-            color: Colors.black87,
+            color: AppTheme.textPrimary(context),
           ),
         ),
         valueWidget,

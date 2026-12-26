@@ -22,6 +22,12 @@ class VaultService extends GetxService {
   StreamSubscription<User?>? _authSub;
   Timer? _clipboardTimer;
 
+  CollectionReference<Map<String, dynamic>> _vaultCol(String uid) =>
+      _firestore.collection('users').doc(uid).collection('vault_items');
+
+  CollectionReference<Map<String, dynamic>> _metadataCol(String uid) =>
+      _firestore.collection('users').doc(uid).collection('metadata');
+
   @override
   void onInit() {
     super.onInit();
@@ -89,10 +95,7 @@ class VaultService extends GetxService {
     if (user == null) return;
 
     final crypto = CryptoService.to;
-    final snapshot = await _firestore
-        .collection('vault_items')
-        .where('user_id', isEqualTo: user.uid)
-        .get();
+    final snapshot = await _vaultCol(user.uid).get();
 
     const batchLimit = 400;
     var batch = _firestore.batch();
@@ -132,48 +135,40 @@ class VaultService extends GetxService {
     }
   }
 
-  /// Listen to normalized `vault_items` table in Firestore
+  /// Listen to `users/{uid}/vault_items` subcollection in Firestore
   /// Performs conflict-free Last-Write-Wins (LWW) syncing using `updated_at`.
   void _listenToVaultItems(String uid) {
-    _vaultSub = _firestore
-        .collection('vault_items')
-        .where('user_id', isEqualTo: uid)
-        .snapshots()
-        .listen((snapshot) async {
+    _vaultSub = _vaultCol(uid).snapshots().listen((snapshot) async {
       final List<VaultItem> loadedItems = [];
 
       for (var doc in snapshot.docs) {
         final data = doc.data();
         final rawItem = VaultItem.fromFirestoreMap(data, doc.id);
-        final decryptedItem = await _decryptAndHydrateItem(rawItem);
+        final decryptedItem = await _decryptAndHydrateItem(rawItem, uid: uid);
         loadedItems.add(decryptedItem);
       }
 
       // Sort by LWW updated_at descending and always sync `items` (including empty list)
       loadedItems.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
       items.assignAll(loadedItems);
-
-      // Check legacy subcollection only if root table is empty
-      if (loadedItems.isEmpty) {
-        _checkAndMigrateLegacyItems(uid);
-      }
     }, onError: (e) {
       debugPrint('Error listening to vault_items: $e');
     });
   }
 
   /// Decrypt sensitive credentials using AES-256-GCM authenticated encryption
-  Future<VaultItem> _decryptAndHydrateItem(VaultItem item) async {
+  Future<VaultItem> _decryptAndHydrateItem(VaultItem item, {String? uid}) async {
     final crypto = CryptoService.to;
     final categoryName = Get.isRegistered<CategoryService>()
         ? CategoryService.to.getCategoryName(item.categoryId)
         : item.categoryName;
+    final ownerUid = uid ?? (item.userId.isNotEmpty ? item.userId : (_auth.currentUser?.uid ?? ''));
 
-    // Fetch attached METADATA if available
+    // Fetch attached METADATA under `users/{uid}/metadata/{itemId}` if available
     MetadataModel? meta = item.metadata;
-    if (meta == null) {
+    if (meta == null && ownerUid.isNotEmpty) {
       try {
-        final metaDoc = await _firestore.collection('metadata').doc(item.itemId).get();
+        final metaDoc = await _metadataCol(ownerUid).doc(item.itemId).get();
         if (metaDoc.exists && metaDoc.data() != null) {
           meta = MetadataModel.fromMap(metaDoc.data()!, metaDoc.id);
         }
@@ -273,9 +268,9 @@ class VaultService extends GetxService {
       'updated_at': FieldValue.serverTimestamp(), // LWW timestamp
     };
 
-    await _firestore.collection('vault_items').doc(itemId).set(vaultData);
+    await _vaultCol(user.uid).doc(itemId).set(vaultData);
 
-    // 4. Write to Firestore `metadata` table (1:1 with VAULT_ITEMS)
+    // 4. Write to Firestore `users/{uid}/metadata/{itemId}` subcollection
     final metaId = crypto.generateUuidV4();
     final blindDomain = crypto.generateBlindDomainHash(item.link);
     final packageName = 'com.${item.name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '')}.app';
@@ -283,12 +278,11 @@ class VaultService extends GetxService {
     final metaData = {
       'meta_id': metaId,
       'item_id': itemId,
-      'user_id': user.uid,
       'detected_package_name': packageName,
       'detected_web_domain': blindDomain,
     };
 
-    await _firestore.collection('metadata').doc(itemId).set(metaData);
+    await _metadataCol(user.uid).doc(itemId).set(metaData);
   }
 
   /// Update vault item with AES-256-GCM re-encryption and LWW timestamp update
@@ -325,14 +319,15 @@ class VaultService extends GetxService {
       'updated_at': FieldValue.serverTimestamp(), // Conflict-free LWW sync timestamp
     };
 
-    await _firestore.collection('vault_items').doc(item.itemId).update(updateData);
+    await _vaultCol(user.uid).doc(item.itemId).update(updateData);
 
-    // Update METADATA
+    // Update METADATA (4 ERD columns only under `users/{uid}/metadata/{itemId}`)
     final blindDomain = crypto.generateBlindDomainHash(item.link);
-    await _firestore.collection('metadata').doc(item.itemId).set({
+    await _metadataCol(user.uid).doc(item.itemId).set({
       'meta_id': item.metadata?.metaId ?? crypto.generateUuidV4(),
       'item_id': item.itemId,
-      'user_id': user.uid,
+      'detected_package_name': item.metadata?.detectedPackageName ??
+          'com.${item.name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '')}.app',
       'detected_web_domain': blindDomain,
     }, SetOptions(merge: true));
   }
@@ -342,8 +337,8 @@ class VaultService extends GetxService {
     final user = _auth.currentUser;
     if (user == null) return;
 
-    await _firestore.collection('metadata').doc(id).delete().catchError((_) {});
-    await _firestore.collection('vault_items').doc(id).delete();
+    await _metadataCol(user.uid).doc(id).delete().catchError((_) {});
+    await _vaultCol(user.uid).doc(id).delete();
     items.removeWhere((item) => item.itemId == id);
   }
 
@@ -352,7 +347,7 @@ class VaultService extends GetxService {
     final user = _auth.currentUser;
     if (user == null) return;
 
-    await _firestore.collection('vault_items').doc(item.itemId).update({
+    await _vaultCol(user.uid).doc(item.itemId).update({
       'is_favourite': !item.isFavourite,
       'updated_at': FieldValue.serverTimestamp(),
     });
@@ -405,47 +400,6 @@ class VaultService extends GetxService {
         debugPrint('Error clearing clipboard: $e');
       }
     });
-  }
-
-  // --- Migration helper for legacy subcollection items ---
-  Future<void> _checkAndMigrateLegacyItems(String uid) async {
-    try {
-      final legacySnap = await _firestore
-          .collection('users')
-          .doc(uid)
-          .collection('vault_items')
-          .get();
-
-      if (legacySnap.docs.isNotEmpty) {
-        if (!Get.isRegistered<CryptoService>() || !CryptoService.to.hasMasterKey) {
-          return;
-        }
-        for (var doc in legacySnap.docs) {
-          final data = doc.data();
-          final legacyItem = VaultItem(
-            itemId: doc.id,
-            userId: uid,
-            websiteTitle: data['name'] ?? 'Untitled',
-            username: data['username'] ?? '',
-            password: data['password'] ?? '',
-            categoryName: data['category'] ?? 'Other',
-            link: data['link'] ?? '',
-            autofill: data['autofill'] ?? true,
-            securityStatus: SecurityStatus.values.firstWhere(
-              (e) => e.name == data['securityStatus'],
-              orElse: () => SecurityStatus.safe,
-            ),
-            brandColor: Color(data['brandColor'] ?? 0xFF0057FF),
-            iconLetter: data['iconLetter'] ?? 'A',
-            isFavourite: data['isFavorite'] ?? false,
-          );
-          await addItem(legacyItem);
-          await doc.reference.delete();
-        }
-      }
-    } catch (e) {
-      debugPrint('Legacy migration note: $e');
-    }
   }
 
   int get safeCount => items.where((i) => i.securityStatus == SecurityStatus.safe).length;

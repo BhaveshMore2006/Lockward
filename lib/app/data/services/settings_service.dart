@@ -14,14 +14,21 @@ class SettingsService extends GetxService {
   FirebaseAuth get _auth => FirebaseAuth.instance;
 
   final Rx<SettingsModel?> settings = Rx<SettingsModel?>(null);
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _settingsSub;
+  StreamSubscription<User?>? _authSub;
   Timer? _autoLockTimer;
   Timer? _clipboardTimer;
+
+  CollectionReference<Map<String, dynamic>> _settingsCol(String uid) =>
+      _firestore.collection('users').doc(uid).collection('settings');
 
   @override
   void onInit() {
     super.onInit();
     try {
-      _auth.authStateChanges().listen((User? user) {
+      _authSub = _auth.authStateChanges().listen((User? user) {
+        _settingsSub?.cancel();
+        _settingsSub = null;
         if (user != null) {
           _listenToUserSettings(user.uid);
           resetAutoLockTimer();
@@ -35,28 +42,56 @@ class SettingsService extends GetxService {
     }
   }
 
+  ThemeMode get currentThemeMode =>
+      resolveThemeMode(settings.value?.themeMode);
+
+  static ThemeMode resolveThemeMode(String? themeMode) {
+    switch (themeMode?.toLowerCase()) {
+      case 'dark':
+        return ThemeMode.dark;
+      case 'system':
+        return ThemeMode.system;
+      default:
+        return ThemeMode.light;
+    }
+  }
+
+  void _applyThemeMode(String? themeMode) {
+    final resolved = resolveThemeMode(themeMode);
+    try {
+      Get.changeThemeMode(resolved);
+    } catch (_) {
+      // Safe fallback when GetMaterialApp controller is not mounted yet.
+    }
+  }
+
   void _listenToUserSettings(String uid) {
-    _firestore.collection('settings').doc(uid).snapshots().listen((snapshot) {
+    _settingsSub = _settingsCol(uid).doc(uid).snapshots().listen((snapshot) {
       if (snapshot.exists && snapshot.data() != null) {
-        settings.value = SettingsModel.fromMap(snapshot.data()!, snapshot.id);
+        final loaded = SettingsModel.fromMap(snapshot.data()!, snapshot.id);
+        settings.value = loaded;
+        _applyThemeMode(loaded.themeMode);
       } else {
-        // Initialize default 1:1 settings for user
+        // Initialize default 1:1 settings under users/{uid}/settings/{uid}
         final defaults = SettingsModel.defaultSettings(uid);
-        _firestore.collection('settings').doc(uid).set(defaults.toMap());
+        _settingsCol(uid).doc(uid).set(defaults.toMap());
         settings.value = defaults;
+        _applyThemeMode(defaults.themeMode);
       }
     }, onError: (e) {
       debugPrint('Error listening to user settings: $e');
-      settings.value = SettingsModel.defaultSettings(uid);
+      final defaults = SettingsModel.defaultSettings(uid);
+      settings.value = defaults;
+      _applyThemeMode(defaults.themeMode);
     });
   }
 
   Future<void> updateSettings(SettingsModel newSettings) async {
+    settings.value = newSettings;
+    _applyThemeMode(newSettings.themeMode);
     final user = _auth.currentUser;
     if (user == null) return;
-    settings.value = newSettings;
-    await _firestore
-        .collection('settings')
+    await _settingsCol(user.uid)
         .doc(user.uid)
         .set(newSettings.toMap(), SetOptions(merge: true));
   }
@@ -119,6 +154,8 @@ class SettingsService extends GetxService {
 
   @override
   void onClose() {
+    _settingsSub?.cancel();
+    _authSub?.cancel();
     _cancelTimers();
     super.onClose();
   }

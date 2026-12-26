@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../../../core/theme/app_theme.dart';
 import '../../../../data/services/session_security_service.dart';
 import '../../../../data/services/settings_service.dart';
 import '../../controllers/home_controller.dart';
@@ -7,7 +8,7 @@ import '../../controllers/home_controller.dart';
 class SettingsTabView extends GetView<HomeController> {
   const SettingsTabView({super.key});
 
-  void _showTimeoutSelectionDialog() {
+  void _showTimeoutSelectionDialog(BuildContext context) {
     final sessionService = SessionSecurityService.to;
     final options = [
       {'label': '30 Seconds (Default)', 'seconds': 30},
@@ -15,10 +16,13 @@ class SettingsTabView extends GetView<HomeController> {
       {'label': '5 Minutes', 'seconds': 300},
       {'label': 'Immediate (5 Seconds)', 'seconds': 5},
     ];
+    final activeColor = Theme.of(context).colorScheme.primary;
+    final primaryText = AppTheme.textPrimary(context);
 
     Get.defaultDialog(
       title: 'Auto-Lock Timeout',
-      titleStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+      backgroundColor: Theme.of(context).cardColor,
+      titleStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 18, color: primaryText),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: options.map((opt) {
@@ -30,10 +34,10 @@ class SettingsTabView extends GetView<HomeController> {
                 opt['label'] as String,
                 style: TextStyle(
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  color: isSelected ? const Color(0xFF0057FF) : Colors.black87,
+                  color: isSelected ? activeColor : primaryText,
                 ),
               ),
-              trailing: isSelected ? const Icon(Icons.check_circle, color: Color(0xFF0057FF)) : null,
+              trailing: isSelected ? Icon(Icons.check_circle, color: activeColor) : null,
               onTap: () {
                 sessionService.setAutoLockTimeout(s);
                 if (Get.isRegistered<SettingsService>()) {
@@ -51,27 +55,29 @@ class SettingsTabView extends GetView<HomeController> {
 
   @override
   Widget build(BuildContext context) {
+    final primaryText = AppTheme.textPrimary(context);
+    final secondaryText = AppTheme.textSecondary(context);
+    final border = AppTheme.border(context);
+    final primaryColor = Theme.of(context).colorScheme.primary;
+
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
         leading: IconButton(
           icon: Container(
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.black12, width: 1.2),
+              border: Border.all(color: border, width: 1.2),
             ),
-            child: const Icon(Icons.person_outline_rounded, color: Colors.black87, size: 22),
+            child: Icon(Icons.person_outline_rounded, color: primaryText, size: 22),
           ),
           onPressed: controller.navigateToProfile,
         ),
         centerTitle: true,
-        title: const Text(
+        title: Text(
           'Setting',
           style: TextStyle(
-            color: Colors.black,
+            color: primaryText,
             fontWeight: FontWeight.w700,
             fontSize: 22,
             letterSpacing: -0.3,
@@ -79,7 +85,7 @@ class SettingsTabView extends GetView<HomeController> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.add_rounded, color: Colors.black, size: 30),
+            icon: Icon(Icons.add_rounded, color: primaryText, size: 30),
             onPressed: controller.navigateToNewRecord,
           ),
           const SizedBox(width: 8),
@@ -89,16 +95,19 @@ class SettingsTabView extends GetView<HomeController> {
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
         children: [
           _buildNavTile(
+            context: context,
             title: 'Profile',
             onTap: controller.navigateToProfile,
           ),
-          _buildDivider(),
+          _buildDivider(context),
           _buildNavTile(
+            context: context,
             title: 'Permissions',
             onTap: () {
               Get.defaultDialog(
                 title: 'Security & Permissions',
-                titleStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+                backgroundColor: Theme.of(context).cardColor,
+                titleStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 18, color: primaryText),
                 content: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
                   child: Column(
@@ -106,6 +115,7 @@ class SettingsTabView extends GetView<HomeController> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       _buildPermissionRow(
+                        context: context,
                         icon: Icons.shield_rounded,
                         color: Colors.green,
                         title: 'Screen Protection (FLAG_SECURE)',
@@ -113,6 +123,7 @@ class SettingsTabView extends GetView<HomeController> {
                       ),
                       const SizedBox(height: 12),
                       _buildPermissionRow(
+                        context: context,
                         icon: Icons.timer_outlined,
                         color: Colors.orangeAccent,
                         title: 'Inactivity & Background Lock',
@@ -120,6 +131,7 @@ class SettingsTabView extends GetView<HomeController> {
                       ),
                       const SizedBox(height: 12),
                       _buildPermissionRow(
+                        context: context,
                         icon: Icons.lock_outline_rounded,
                         color: Colors.blueAccent,
                         title: 'Zero-Knowledge Storage',
@@ -127,6 +139,7 @@ class SettingsTabView extends GetView<HomeController> {
                       ),
                       const SizedBox(height: 12),
                       _buildPermissionRow(
+                        context: context,
                         icon: Icons.block_rounded,
                         color: Colors.grey,
                         title: 'Least Privilege Guarantee',
@@ -137,70 +150,76 @@ class SettingsTabView extends GetView<HomeController> {
                 ),
                 textConfirm: 'Understood',
                 confirmTextColor: Colors.white,
-                buttonColor: Colors.black87,
+                buttonColor: primaryColor,
                 onConfirm: () => Get.back(),
               );
             },
           ),
-          _buildDivider(),
+          _buildDivider(context),
           Obx(
             () => _buildSwitchTile(
+              context: context,
               title: 'Auto-Lock Vault',
               value: SessionSecurityService.to.autoLockEnabled.value,
               onChanged: (val) => SessionSecurityService.to.setAutoLockEnabled(val),
             ),
           ),
-          _buildDivider(),
+          _buildDivider(context),
           Obx(
             () => _buildNavTile(
+              context: context,
               title: 'Auto-Lock Timeout',
               trailingWidget: Text(
                 '${SessionSecurityService.to.autoLockTimeoutSeconds.value}s',
-                style: const TextStyle(
-                  color: Color(0xFF0057FF),
+                style: TextStyle(
+                  color: primaryColor,
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              onTap: _showTimeoutSelectionDialog,
+              onTap: () => _showTimeoutSelectionDialog(context),
             ),
           ),
-          _buildDivider(),
+          _buildDivider(context),
           _buildNavTile(
+            context: context,
             title: 'Lock Vault Now',
             leadingIcon: Icons.lock_outline_rounded,
             iconColor: Colors.blueAccent,
-            titleColor: const Color(0xFF0057FF),
+            titleColor: primaryColor,
             onTap: controller.lockVaultNow,
           ),
-          _buildDivider(),
+          _buildDivider(context),
           if (Get.isRegistered<SettingsService>()) ...[
             Obx(() {
               final s = SettingsService.to.settings.value;
               return _buildSwitchTile(
+                context: context,
                 title: 'Biometric Gate',
                 value: s?.biometricEnabled ?? false,
                 onChanged: (val) => SettingsService.to.toggleBiometric(val),
               );
             }),
-            _buildDivider(),
+            _buildDivider(context),
             Obx(() {
               final s = SettingsService.to.settings.value;
               return _buildSwitchTile(
+                context: context,
                 title: 'Auto Clear Clipboard',
                 value: s?.clipboardClearEnabled ?? true,
                 onChanged: (val) => SettingsService.to.toggleClipboardClear(val),
               );
             }),
-            _buildDivider(),
+            _buildDivider(context),
             Obx(() {
               final s = SettingsService.to.settings.value;
               final theme = s?.themeMode ?? 'Light';
               return _buildNavTile(
+                context: context,
                 title: 'Theme Preference',
                 trailingWidget: Text(
                   theme,
-                  style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.black87),
+                  style: TextStyle(fontWeight: FontWeight.w600, color: primaryText),
                 ),
                 onTap: () {
                   final newTheme = theme == 'Light' ? 'Dark' : 'Light';
@@ -208,66 +227,76 @@ class SettingsTabView extends GetView<HomeController> {
                 },
               );
             }),
-            _buildDivider(),
+            _buildDivider(context),
           ],
           Obx(
             () => _buildSwitchTile(
+              context: context,
               title: 'Sync (LWW Firestore)',
               value: controller.syncEnabled.value,
               onChanged: (val) => controller.syncEnabled.value = val,
             ),
           ),
-          _buildDivider(),
+          _buildDivider(context),
           Obx(
             () => _buildSwitchTile(
+              context: context,
               title: 'Autofill',
               value: controller.autofillEnabled.value,
               onChanged: (val) => controller.autofillEnabled.value = val,
             ),
           ),
-          _buildDivider(),
+          _buildDivider(context),
           Obx(
             () => _buildSwitchTile(
+              context: context,
               title: 'Allow Screenshots',
               value: controller.allowScreenshots.value,
               onChanged: (val) => controller.toggleAllowScreenshots(val),
             ),
           ),
-          _buildDivider(),
+          _buildDivider(context),
           _buildNavTile(
+            context: context,
             title: 'About',
             onTap: () {
               Get.defaultDialog(
                 title: 'Lockward',
+                backgroundColor: Theme.of(context).cardColor,
+                titleStyle: TextStyle(fontWeight: FontWeight.w700, fontSize: 18, color: primaryText),
                 middleText:
                     'Lockward is a zero-knowledge, AES-256-GCM authenticated vault with device PBKDF2 RAM derivation and conflict-free LWW sync.',
+                middleTextStyle: TextStyle(color: secondaryText, fontSize: 14),
                 textConfirm: 'Got it',
                 confirmTextColor: Colors.white,
-                buttonColor: Colors.black87,
+                buttonColor: primaryColor,
                 onConfirm: () => Get.back(),
               );
             },
           ),
-          _buildDivider(),
+          _buildDivider(context),
           _buildNavTile(
+            context: context,
             title: 'Help',
             onTap: () {
               Get.snackbar('Help & Support', 'Reach out to support@lockward.app for assistance.',
                   snackPosition: SnackPosition.BOTTOM);
             },
           ),
-          _buildDivider(),
+          _buildDivider(context),
           _buildInfoTile(
+            context: context,
             title: 'Version',
             info: '1.2.2 (Zero-Knowledge)',
           ),
-          _buildDivider(),
+          _buildDivider(context),
         ],
       ),
     );
   }
 
   Widget _buildPermissionRow({
+    required BuildContext context,
     required IconData icon,
     required Color color,
     required String title,
@@ -282,9 +311,19 @@ class SettingsTabView extends GetView<HomeController> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+              Text(
+                title,
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                  color: AppTheme.textPrimary(context),
+                ),
+              ),
               const SizedBox(height: 2),
-              Text(desc, style: TextStyle(color: Colors.grey.shade600, fontSize: 11.5)),
+              Text(
+                desc,
+                style: TextStyle(color: AppTheme.textSecondary(context), fontSize: 11.5),
+              ),
             ],
           ),
         ),
@@ -293,6 +332,7 @@ class SettingsTabView extends GetView<HomeController> {
   }
 
   Widget _buildNavTile({
+    required BuildContext context,
     required String title,
     required VoidCallback onTap,
     Widget? trailingWidget,
@@ -300,6 +340,7 @@ class SettingsTabView extends GetView<HomeController> {
     IconData? leadingIcon,
     Color? iconColor,
   }) {
+    final primaryText = AppTheme.textPrimary(context);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
@@ -311,7 +352,7 @@ class SettingsTabView extends GetView<HomeController> {
             Row(
               children: [
                 if (leadingIcon != null) ...[
-                  Icon(leadingIcon, size: 20, color: iconColor ?? Colors.black87),
+                  Icon(leadingIcon, size: 20, color: iconColor ?? primaryText),
                   const SizedBox(width: 10),
                 ],
                 Text(
@@ -319,15 +360,15 @@ class SettingsTabView extends GetView<HomeController> {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w500,
-                    color: titleColor ?? Colors.black87,
+                    color: titleColor ?? primaryText,
                   ),
                 ),
               ],
             ),
             trailingWidget ??
-                const Icon(
+                Icon(
                   Icons.chevron_right_rounded,
-                  color: Colors.black26,
+                  color: AppTheme.iconMuted(context),
                   size: 24,
                 ),
           ],
@@ -337,10 +378,12 @@ class SettingsTabView extends GetView<HomeController> {
   }
 
   Widget _buildSwitchTile({
+    required BuildContext context,
     required String title,
     required bool value,
     required ValueChanged<bool> onChanged,
   }) {
+    final primaryColor = Theme.of(context).colorScheme.primary;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -348,10 +391,10 @@ class SettingsTabView extends GetView<HomeController> {
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w500,
-              color: Colors.black87,
+              color: AppTheme.textPrimary(context),
             ),
           ),
           Transform.scale(
@@ -359,8 +402,8 @@ class SettingsTabView extends GetView<HomeController> {
             child: Switch(
               value: value,
               onChanged: onChanged,
-              activeThumbColor: const Color(0xFF0057FF),
-              activeTrackColor: const Color(0xFF0057FF).withValues(alpha: 0.4),
+              activeThumbColor: primaryColor,
+              activeTrackColor: primaryColor.withValues(alpha: 0.4),
             ),
           ),
         ],
@@ -368,7 +411,11 @@ class SettingsTabView extends GetView<HomeController> {
     );
   }
 
-  Widget _buildInfoTile({required String title, required String info}) {
+  Widget _buildInfoTile({
+    required BuildContext context,
+    required String title,
+    required String info,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 16),
       child: Row(
@@ -376,10 +423,10 @@ class SettingsTabView extends GetView<HomeController> {
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w500,
-              color: Colors.black87,
+              color: AppTheme.textPrimary(context),
             ),
           ),
           Text(
@@ -387,7 +434,7 @@ class SettingsTabView extends GetView<HomeController> {
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w500,
-              color: Colors.grey.shade500,
+              color: AppTheme.textSecondary(context),
             ),
           ),
         ],
@@ -395,7 +442,7 @@ class SettingsTabView extends GetView<HomeController> {
     );
   }
 
-  Widget _buildDivider() {
-    return const Divider(height: 1, color: Colors.black12);
+  Widget _buildDivider(BuildContext context) {
+    return Divider(height: 1, color: AppTheme.border(context));
   }
 }

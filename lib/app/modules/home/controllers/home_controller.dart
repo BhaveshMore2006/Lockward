@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../data/models/vault_item.dart';
 import '../../../data/services/vault_service.dart';
 import '../../../data/services/screen_security_service.dart';
 import '../../../data/services/session_security_service.dart';
 import '../../../routes/app_pages.dart';
+import '../views/new_record_view.dart';
 
 class HomeController extends GetxController {
   final VaultService vaultService = Get.find<VaultService>();
@@ -41,6 +43,18 @@ class HomeController extends GetxController {
     currentTabIndex.value = index;
   }
 
+  void swipeToNextTab() {
+    if (currentTabIndex.value < 3) {
+      currentTabIndex.value++;
+    }
+  }
+
+  void swipeToPreviousTab() {
+    if (currentTabIndex.value > 0) {
+      currentTabIndex.value--;
+    }
+  }
+
   void navigateToProfile() {
     Get.toNamed(Routes.PROFILE_PAGE);
   }
@@ -51,6 +65,64 @@ class HomeController extends GetxController {
 
   void navigateToDetails(VaultItem item) {
     Get.toNamed(Routes.PASSWORD_DETAILS, arguments: item);
+  }
+
+  void navigateToEdit(VaultItem item) {
+    Get.to(() => NewRecordView(itemToEdit: item));
+  }
+
+  Future<bool> confirmAndDeleteItem(BuildContext context, VaultItem item) async {
+    final primaryText = AppTheme.textPrimary(context);
+    final secondaryText = AppTheme.textSecondary(context);
+
+    final confirmed = await Get.dialog<bool>(
+      AlertDialog(
+        backgroundColor: Theme.of(context).cardColor,
+        title: Text(
+          'Delete Password',
+          style: TextStyle(fontWeight: FontWeight.w700, color: primaryText),
+        ),
+        content: Text(
+          'Are you sure you want to delete ${item.name} from your vault?',
+          style: TextStyle(color: secondaryText),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(result: false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFEF4444),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            ),
+            onPressed: () => Get.back(result: true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return false;
+
+    try {
+      await vaultService.deleteItem(item.id);
+      Get.snackbar(
+        'Deleted',
+        '${item.name} removed from vault',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    } catch (e) {
+      Get.snackbar(
+        'Error',
+        'Failed to delete ${item.name}: $e',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.redAccent,
+        colorText: Colors.white,
+      );
+    }
+    return false;
   }
 
   /// Manually lock the vault immediately

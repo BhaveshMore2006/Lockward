@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../controllers/change_password_controller.dart';
 
 class ChangePasswordView extends GetView<ChangePasswordController> {
@@ -9,20 +10,23 @@ class ChangePasswordView extends GetView<ChangePasswordController> {
 
   @override
   Widget build(BuildContext context) {
+    final primaryText = AppTheme.textPrimary(context);
+    final secondaryText = AppTheme.textSecondary(context);
+    final border = AppTheme.border(context);
+    final primaryColor = Theme.of(context).colorScheme.primary;
+    final fill = AppTheme.subtleSurface(context);
+
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: Colors.black87),
+          icon: Icon(Icons.arrow_back_rounded, color: primaryText),
           onPressed: () => Get.back(),
         ),
         centerTitle: true,
-        title: const Text(
+        title: Text(
           'Change Password',
           style: TextStyle(
-            color: Colors.black,
+            color: primaryText,
             fontWeight: FontWeight.w700,
             fontSize: 22,
             letterSpacing: -0.3,
@@ -41,25 +45,25 @@ class ChangePasswordView extends GetView<ChangePasswordController> {
                   width: 80,
                   height: 80,
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.1),
+                    color: primaryColor.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.security_rounded,
                     size: 44,
-                    color: AppColors.primary,
+                    color: primaryColor,
                   ),
                 ),
               ),
               const SizedBox(height: 20),
 
               // Instruction Text
-              const Text(
+              Text(
                 'Update Your Password',
                 style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.textDark,
+                  color: primaryText,
                 ),
                 textAlign: TextAlign.center,
               ),
@@ -68,7 +72,7 @@ class ChangePasswordView extends GetView<ChangePasswordController> {
                 'Enter your current password and choose a strong new password for your account.',
                 style: TextStyle(
                   fontSize: 14,
-                  color: Colors.grey.shade600,
+                  color: secondaryText,
                   height: 1.4,
                 ),
                 textAlign: TextAlign.center,
@@ -82,30 +86,30 @@ class ChangePasswordView extends GetView<ChangePasswordController> {
                   obscureText: !controller.isCurrentPasswordVisible.value,
                   decoration: InputDecoration(
                     labelText: 'Current Password',
-                    prefixIcon: const Icon(Icons.lock_outline, color: Colors.black87),
+                    prefixIcon: Icon(Icons.lock_outline, color: primaryText),
                     suffixIcon: IconButton(
                       icon: Icon(
                         controller.isCurrentPasswordVisible.value
                             ? Icons.visibility
                             : Icons.visibility_off,
-                        color: Colors.black54,
+                        color: secondaryText,
                       ),
                       onPressed: controller.toggleCurrentPasswordVisibility,
                     ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
+                      borderSide: BorderSide(color: border),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
+                      borderSide: BorderSide(color: border),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: AppColors.primary, width: 2),
+                      borderSide: BorderSide(color: primaryColor, width: 2),
                     ),
                     filled: true,
-                    fillColor: Colors.grey.shade50,
+                    fillColor: fill,
                   ),
                 ),
               ),
@@ -118,30 +122,30 @@ class ChangePasswordView extends GetView<ChangePasswordController> {
                   obscureText: !controller.isNewPasswordVisible.value,
                   decoration: InputDecoration(
                     labelText: 'New Password',
-                    prefixIcon: const Icon(Icons.lock_reset_rounded, color: Colors.black87),
+                    prefixIcon: Icon(Icons.lock_reset_rounded, color: primaryText),
                     suffixIcon: IconButton(
                       icon: Icon(
                         controller.isNewPasswordVisible.value
                             ? Icons.visibility
                             : Icons.visibility_off,
-                        color: Colors.black54,
+                        color: secondaryText,
                       ),
                       onPressed: controller.toggleNewPasswordVisibility,
                     ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
+                      borderSide: BorderSide(color: border),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
+                      borderSide: BorderSide(color: border),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: AppColors.primary, width: 2),
+                      borderSide: BorderSide(color: primaryColor, width: 2),
                     ),
                     filled: true,
-                    fillColor: Colors.grey.shade50,
+                    fillColor: fill,
                   ),
                 ),
               ),
@@ -154,30 +158,30 @@ class ChangePasswordView extends GetView<ChangePasswordController> {
                   obscureText: !controller.isConfirmPasswordVisible.value,
                   decoration: InputDecoration(
                     labelText: 'Confirm New Password',
-                    prefixIcon: const Icon(Icons.check_circle_outline_rounded, color: Colors.black87),
+                    prefixIcon: Icon(Icons.check_circle_outline_rounded, color: primaryText),
                     suffixIcon: IconButton(
                       icon: Icon(
                         controller.isConfirmPasswordVisible.value
                             ? Icons.visibility
                             : Icons.visibility_off,
-                        color: Colors.black54,
+                        color: secondaryText,
                       ),
                       onPressed: controller.toggleConfirmPasswordVisibility,
                     ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
+                      borderSide: BorderSide(color: border),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
+                      borderSide: BorderSide(color: border),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: AppColors.primary, width: 2),
+                      borderSide: BorderSide(color: primaryColor, width: 2),
                     ),
                     filled: true,
-                    fillColor: Colors.grey.shade50,
+                    fillColor: fill,
                   ),
                 ),
               ),
@@ -188,13 +192,13 @@ class ChangePasswordView extends GetView<ChangePasswordController> {
                 padding: const EdgeInsets.symmetric(horizontal: 4.0),
                 child: Row(
                   children: [
-                    Icon(Icons.info_outline_rounded, size: 16, color: Colors.grey.shade600),
+                    Icon(Icons.info_outline_rounded, size: 16, color: secondaryText),
                     const SizedBox(width: 6),
                     Text(
                       'Password must be at least 6 characters.',
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.grey.shade600,
+                        color: secondaryText,
                       ),
                     ),
                   ],

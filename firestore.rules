@@ -19,27 +19,21 @@ service cloud.firestore {
     //   - updated_at: timestamp (optional, == request.time when modified)
     // Security invariant: NEVER contains 'password' (zero-knowledge).
     //
-    // Collection: settings
-    // Document ID: {settingId} (1:1 with users, must equal request.auth.uid)
+    // Subcollection: users/{userId}/settings
+    // Document ID: {settingId} (1:1 with users, must equal userId)
     // Fields:
     //   - setting_id: string (required, immutable, must equal settingId)
-    //   - user_id: string (required, immutable, must equal request.auth.uid)
+    //   - user_id: string (required, immutable, must equal userId)
     //   - biometric_enabled: bool (required)
     //   - auto_lock_timeout: int (required, 1..86400 seconds)
     //   - clipboard_clear_enabled: bool (required)
     //   - theme_mode: string (required, in ['Light', 'Dark', 'System'])
     //
-    // Collection: categories
-    // Document ID: {categoryId} (predefined shared categories)
-    // Fields:
-    //   - category_id: string (required, must equal categoryId)
-    //   - name: string (required, must match predefined category mapping)
-    //
-    // Collection: vault_items
+    // Subcollection: users/{userId}/vault_items
     // Document ID: {itemId} (UUID v4)
     // Fields:
     //   - item_id: string (required, immutable, must equal itemId, 1..128 chars)
-    //   - user_id: string (required, immutable, must equal request.auth.uid)
+    //   - user_id: string (required, immutable, must equal userId)
     //   - category_id: string (required, 1..64 chars)
     //   - website_title: string (required, 1..200 chars)
     //   - encrypted_payload: string (required, AES-256-GCM base64, 1..65536 chars)
@@ -48,14 +42,19 @@ service cloud.firestore {
     //   - is_favourite: bool (required)
     //   - updated_at: timestamp (required, == request.time)
     //
-    // Collection: metadata
-    // Document ID: {metaId} (1:1 with vault_items, matches vault_items itemId)
+    // Subcollection: users/{userId}/metadata
+    // Document ID: {metaId} (1:1 with users/{userId}/vault_items, matches parent itemId)
     // Fields:
     //   - meta_id: string (required, 1..128 chars)
     //   - item_id: string (required, immutable, must equal metaId, 1..128 chars)
-    //   - user_id: string (required on new writes, immutable once set, == request.auth.uid)
     //   - detected_package_name: string (optional, 0..256 chars)
     //   - detected_web_domain: string (optional, SHA-256 blind hash or empty, 0..128 chars)
+    //
+    // Collection: categories (top-level shared collection)
+    // Document ID: {categoryId} (predefined shared categories)
+    // Fields:
+    //   - category_id: string (required, must equal categoryId)
+    //   - name: string (required, must match predefined category mapping)
     //
     // ===============================================================
 
@@ -125,7 +124,7 @@ service cloud.firestore {
              (!('updated_at' in data) || data.updated_at is timestamp);
     }
 
-    function isValidSettings(data, settingId) {
+    function isValidSettings(data, userId, settingId) {
       return hasOnlyAllowedFields([
                'setting_id',
                'user_id',
@@ -147,7 +146,7 @@ service cloud.firestore {
              data.setting_id.size() >= 1 &&
              data.setting_id.size() <= 128 &&
              data.user_id is string &&
-             data.user_id == request.auth.uid &&
+             data.user_id == userId &&
              data.biometric_enabled is bool &&
              data.auto_lock_timeout is int &&
              data.auto_lock_timeout >= 1 &&
@@ -174,7 +173,7 @@ service cloud.firestore {
              );
     }
 
-    function isValidVaultItem(data, itemId) {
+    function isValidVaultItem(data, userId, itemId) {
       return hasOnlyAllowedFields([
                'item_id',
                'user_id',
@@ -202,7 +201,7 @@ service cloud.firestore {
              data.item_id.size() >= 1 &&
              data.item_id.size() <= 128 &&
              data.user_id is string &&
-             data.user_id == request.auth.uid &&
+             data.user_id == userId &&
              data.category_id is string &&
              data.category_id.size() >= 1 &&
              data.category_id.size() <= 64 &&
@@ -227,11 +226,10 @@ service cloud.firestore {
       return hasOnlyAllowedFields([
                'meta_id',
                'item_id',
-               'user_id',
                'detected_package_name',
                'detected_web_domain'
              ]) &&
-             hasRequiredFields(['meta_id', 'item_id', 'user_id']) &&
+             hasRequiredFields(['meta_id', 'item_id']) &&
              data.meta_id is string &&
              data.meta_id.size() >= 1 &&
              data.meta_id.size() <= 128 &&
@@ -239,24 +237,13 @@ service cloud.firestore {
              data.item_id == metaId &&
              data.item_id.size() >= 1 &&
              data.item_id.size() <= 128 &&
-             data.user_id is string &&
-             data.user_id == request.auth.uid &&
              isValidOptionalString('detected_package_name', 0, 256) &&
              isValidOptionalString('detected_web_domain', 0, 128);
     }
 
-    function ownsParentVaultItem(itemId) {
-      return isAuthenticated() &&
-             exists(/databases/$(database)/documents/vault_items/$(itemId)) &&
-             get(/databases/$(database)/documents/vault_items/$(itemId)).data.user_id == request.auth.uid;
-    }
-
-    function isExistingMetadataOwner(metaId) {
-      return isAuthenticated() && (
-        (resource != null && 'user_id' in resource.data)
-          ? resource.data.user_id == request.auth.uid
-          : ownsParentVaultItem(metaId)
-      );
+    function ownsParentVaultItem(userId, itemId) {
+      return isOwner(userId) &&
+             exists(/databases/$(database)/documents/users/$(userId)/vault_items/$(itemId));
     }
 
     // ===============================================================
@@ -282,20 +269,48 @@ service cloud.firestore {
                     (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['updated_at']) ||
                      request.resource.data.updated_at == request.time);
       allow delete: if isOwner(userId);
-    }
 
-    // SETTINGS Table (1:1 with USERS, document ID == Firebase UID)
-    match /settings/{settingId} {
-      allow read: if isOwner(settingId) &&
-                  (resource == null || resource.data.user_id == request.auth.uid);
-      allow create: if isOwner(settingId) &&
-                    isValidSettings(request.resource.data, settingId);
-      allow update: if isOwner(settingId) &&
-                    resource.data.user_id == request.auth.uid &&
-                    isValidSettings(request.resource.data, settingId) &&
-                    areImmutableFieldsUnchanged(['setting_id', 'user_id']);
-      allow delete: if isOwner(settingId) &&
-                    resource.data.user_id == request.auth.uid;
+      // SETTINGS Subcollection (1:1 with USERS, document ID == userId)
+      match /settings/{settingId} {
+        allow read: if isOwner(userId) &&
+                    settingId == userId &&
+                    (resource == null || resource.data.user_id == userId);
+        allow create: if isOwner(userId) &&
+                      settingId == userId &&
+                      isValidSettings(request.resource.data, userId, settingId);
+        allow update: if isOwner(userId) &&
+                      settingId == userId &&
+                      resource.data.user_id == userId &&
+                      isValidSettings(request.resource.data, userId, settingId) &&
+                      areImmutableFieldsUnchanged(['setting_id', 'user_id']);
+        allow delete: if isOwner(userId) &&
+                      settingId == userId &&
+                      resource.data.user_id == userId;
+      }
+
+      // VAULT_ITEMS Subcollection (Owner-only encrypted credentials)
+      match /vault_items/{itemId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                      isValidVaultItem(request.resource.data, userId, itemId);
+        allow update: if isOwner(userId) &&
+                      resource.data.user_id == userId &&
+                      isValidVaultItem(request.resource.data, userId, itemId) &&
+                      areImmutableFieldsUnchanged(['user_id', 'item_id']);
+        allow delete: if isOwner(userId) &&
+                      resource.data.user_id == userId;
+      }
+
+      // METADATA Subcollection (1:1 with VAULT_ITEMS, owner-only via parent vault_items)
+      match /metadata/{metaId} {
+        allow read: if ownsParentVaultItem(userId, metaId);
+        allow create: if ownsParentVaultItem(userId, metaId) &&
+                      isValidMetadata(request.resource.data, metaId);
+        allow update: if ownsParentVaultItem(userId, metaId) &&
+                      isValidMetadata(request.resource.data, metaId) &&
+                      areImmutableFieldsUnchanged(['item_id']);
+        allow delete: if ownsParentVaultItem(userId, metaId);
+      }
     }
 
     // CATEGORIES Table (Predefined shared categories; seed-once only)
@@ -308,34 +323,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // VAULT_ITEMS Table (Owner-only encrypted credentials)
-    match /vault_items/{itemId} {
-      allow read: if isAuthenticated() &&
-                  resource.data.user_id == request.auth.uid;
-      allow create: if isAuthenticated() &&
-                    isValidVaultItem(request.resource.data, itemId);
-      allow update: if isAuthenticated() &&
-                    resource.data.user_id == request.auth.uid &&
-                    isValidVaultItem(request.resource.data, itemId) &&
-                    areImmutableFieldsUnchanged(['user_id', 'item_id']);
-      allow delete: if isAuthenticated() &&
-                    resource.data.user_id == request.auth.uid;
-    }
-
-    // METADATA Table (1:1 with VAULT_ITEMS, owner-only)
-    match /metadata/{metaId} {
-      allow read: if isExistingMetadataOwner(metaId);
-      allow create: if ownsParentVaultItem(metaId) &&
-                    isValidMetadata(request.resource.data, metaId);
-      allow update: if isExistingMetadataOwner(metaId) &&
-                    isValidMetadata(request.resource.data, metaId) &&
-                    areImmutableFieldsUnchanged(['item_id']) &&
-                    (!('user_id' in resource.data) ||
-                     request.resource.data.user_id == resource.data.user_id);
-      allow delete: if isExistingMetadataOwner(metaId);
-    }
-
-    // Default deny for all other paths and subcollections
+    // Default deny for all other paths and top-level collections
     match /{document=**} {
       allow read, write: if false;
     }

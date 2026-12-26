@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../routes/app_pages.dart';
 import '../controllers/profile_page_controller.dart';
 
@@ -9,21 +10,22 @@ class ProfilePageView extends GetView<ProfilePageController> {
   @override
   Widget build(BuildContext context) {
     final authService = controller.authService;
+    final primaryText = AppTheme.textPrimary(context);
+    final secondaryText = AppTheme.textSecondary(context);
+    final border = AppTheme.border(context);
+    final mutedIcon = AppTheme.iconMuted(context);
 
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: Colors.black87),
+          icon: Icon(Icons.arrow_back_rounded, color: primaryText),
           onPressed: () => Get.back(),
         ),
         centerTitle: true,
-        title: const Text(
+        title: Text(
           'Profile',
           style: TextStyle(
-            color: Colors.black,
+            color: primaryText,
             fontWeight: FontWeight.w700,
             fontSize: 22,
             letterSpacing: -0.3,
@@ -31,7 +33,7 @@ class ProfilePageView extends GetView<ProfilePageController> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.add_rounded, color: Colors.black, size: 30),
+            icon: Icon(Icons.add_rounded, color: primaryText, size: 30),
             onPressed: () => Get.toNamed(Routes.NEW_RECORD),
           ),
           const SizedBox(width: 8),
@@ -59,13 +61,17 @@ class ProfilePageView extends GetView<ProfilePageController> {
                     ),
                     child: CircleAvatar(
                       radius: 36,
-                      backgroundColor: const Color(0xFFF3E8FF),
+                      backgroundColor: AppTheme.isDark(context)
+                          ? const Color(0xFF2E1065)
+                          : const Color(0xFFF3E8FF),
                       child: Text(
                         initial,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 32,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF7C3AED),
+                          color: AppTheme.isDark(context)
+                              ? const Color(0xFFC4B5FD)
+                              : const Color(0xFF7C3AED),
                         ),
                       ),
                     ),
@@ -73,10 +79,10 @@ class ProfilePageView extends GetView<ProfilePageController> {
                   const SizedBox(height: 12),
                   Text(
                     userName,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w700,
-                      color: Colors.black87,
+                      color: primaryText,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -85,7 +91,7 @@ class ProfilePageView extends GetView<ProfilePageController> {
                       userEmail,
                       style: TextStyle(
                         fontSize: 13,
-                        color: Colors.grey.shade600,
+                        color: secondaryText,
                       ),
                     ),
                   if (userPhone.isNotEmpty) ...[
@@ -94,7 +100,7 @@ class ProfilePageView extends GetView<ProfilePageController> {
                       userPhone,
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.grey.shade500,
+                        color: secondaryText,
                       ),
                     ),
                   ],
@@ -113,12 +119,12 @@ class ProfilePageView extends GetView<ProfilePageController> {
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                       minimumSize: const Size(0, 32),
-                      side: const BorderSide(color: Colors.black12),
+                      side: BorderSide(color: border),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                     ),
-                    child: const Text(
+                    child: Text(
                       'Account Details',
-                      style: TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w500),
+                      style: TextStyle(fontSize: 12, color: primaryText, fontWeight: FontWeight.w500),
                     ),
                   ),
                 ],
@@ -128,52 +134,57 @@ class ProfilePageView extends GetView<ProfilePageController> {
 
             // Options List
             _buildActionTile(
+              context: context,
               title: 'Switch account',
               trailingWidget: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     "$userName's Vault",
-                    style: TextStyle(fontSize: 13, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
+                    style: TextStyle(fontSize: 13, color: secondaryText, fontWeight: FontWeight.w500),
                   ),
                   const SizedBox(width: 4),
-                  const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.black45, size: 18),
+                  Icon(Icons.keyboard_arrow_down_rounded, color: secondaryText, size: 18),
                 ],
               ),
               onTap: () {},
             ),
-            const Divider(height: 24, color: Colors.black12),
+            Divider(height: 24, color: border),
 
             _buildActionTile(
+              context: context,
               title: 'Security',
-              trailingWidget: const Icon(Icons.chevron_right_rounded, color: Colors.black26, size: 24),
+              trailingWidget: Icon(Icons.chevron_right_rounded, color: mutedIcon, size: 24),
               onTap: () {
                 Get.snackbar('Security', 'Your vault is encrypted with AES-256',
                     snackPosition: SnackPosition.BOTTOM);
               },
             ),
-            const Divider(height: 24, color: Colors.black12),
+            Divider(height: 24, color: border),
 
             _buildActionTile(
+              context: context,
               title: 'Change password',
-              trailingWidget: const Icon(Icons.chevron_right_rounded, color: Colors.black26, size: 24),
+              trailingWidget: Icon(Icons.chevron_right_rounded, color: mutedIcon, size: 24),
               onTap: () => Get.toNamed(Routes.CHANGE_PASSWORD),
             ),
-            const Divider(height: 24, color: Colors.black12),
+            Divider(height: 24, color: border),
 
             _buildActionTile(
+              context: context,
               title: 'Trusted devices',
-              trailingWidget: const Icon(Icons.chevron_right_rounded, color: Colors.black26, size: 24),
+              trailingWidget: Icon(Icons.chevron_right_rounded, color: mutedIcon, size: 24),
               onTap: () {},
             ),
-            const Divider(height: 24, color: Colors.black12),
+            Divider(height: 24, color: border),
 
             _buildActionTile(
+              context: context,
               title: 'Backup',
-              trailingWidget: const Icon(Icons.chevron_right_rounded, color: Colors.black26, size: 24),
+              trailingWidget: Icon(Icons.chevron_right_rounded, color: mutedIcon, size: 24),
               onTap: () {},
             ),
-            const Divider(height: 24, color: Colors.black12),
+            Divider(height: 24, color: border),
 
             const SizedBox(height: 48),
 
@@ -217,6 +228,7 @@ class ProfilePageView extends GetView<ProfilePageController> {
   }
 
   Widget _buildActionTile({
+    required BuildContext context,
     required String title,
     required Widget trailingWidget,
     required VoidCallback onTap,
@@ -231,10 +243,10 @@ class ProfilePageView extends GetView<ProfilePageController> {
           children: [
             Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w500,
-                color: Colors.black87,
+                color: AppTheme.textPrimary(context),
               ),
             ),
             trailingWidget,

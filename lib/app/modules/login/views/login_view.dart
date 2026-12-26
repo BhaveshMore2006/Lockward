@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_theme.dart';
 
 import '../../../routes/app_pages.dart';
 import '../controllers/login_controller.dart';
@@ -11,10 +12,15 @@ class LoginView extends GetView<LoginController> {
 
   @override
   Widget build(BuildContext context) {
+    final primaryText = AppTheme.textPrimary(context);
+    final secondaryText = AppTheme.textSecondary(context);
+    final border = AppTheme.border(context);
+    final fill = AppTheme.subtleSurface(context);
+
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: AppColors.backgroundGradient,
+        decoration: BoxDecoration(
+          gradient: AppTheme.authGradient(context),
         ),
         child: SafeArea(
         child: Center(
@@ -42,21 +48,21 @@ class LoginView extends GetView<LoginController> {
                 const SizedBox(height: 32),
                 
                 // Titles
-                const Text(
+                Text(
                   'Welcome to LockWard',
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.textDark,
+                    color: primaryText,
                   ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Please login to your account',
                   style: TextStyle(
                     fontSize: 16,
-                    color: AppColors.textGrey,
+                    color: secondaryText,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -68,17 +74,17 @@ class LoginView extends GetView<LoginController> {
                   keyboardType: TextInputType.emailAddress,
                   decoration: InputDecoration(
                     labelText: 'Email',
-                    prefixIcon: const Icon(Icons.email_outlined, color: Colors.black),
+                    prefixIcon: Icon(Icons.email_outlined, color: primaryText),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.black),
+                      borderSide: BorderSide(color: border),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: Colors.black),
+                      borderSide: BorderSide(color: border),
                     ),
                     filled: true,
-                    fillColor: Colors.grey.shade50,
+                    fillColor: fill,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -90,26 +96,26 @@ class LoginView extends GetView<LoginController> {
                     obscureText: !controller.isPasswordVisible.value,
                     decoration: InputDecoration(
                       labelText: 'Password',
-                      prefixIcon: const Icon(Icons.lock_outline, color: Colors.black),
+                      prefixIcon: Icon(Icons.lock_outline, color: primaryText),
                       suffixIcon: IconButton(
                         icon: Icon(
                           controller.isPasswordVisible.value
                               ? Icons.visibility
                               : Icons.visibility_off,
-                          color: Colors.black,
+                          color: primaryText,
                         ),
                         onPressed: controller.togglePasswordVisibility,
                       ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: Colors.black),
+                        borderSide: BorderSide(color: border),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: Colors.black),
+                        borderSide: BorderSide(color: border),
                       ),
                       filled: true,
-                      fillColor: Colors.grey.shade50,
+                      fillColor: fill,
                     ),
                   ),
                 ),
@@ -174,9 +180,9 @@ class LoginView extends GetView<LoginController> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Text(
+                    Text(
                       "Don't have an account ?",
-                      style: TextStyle(color: Colors.black),
+                      style: TextStyle(color: AppTheme.isDark(context) ? Colors.white70 : Colors.black),
                     ),
                     TextButton(
                       onPressed: () => Get.toNamed(Routes.SIGN_UP),

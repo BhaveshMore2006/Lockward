@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../data/models/vault_item.dart';
 import '../../../data/services/crypto_service.dart';
 import '../../../data/services/vault_service.dart';
@@ -125,20 +126,22 @@ class _NewRecordViewState extends State<NewRecordView> {
 
   @override
   Widget build(BuildContext context) {
+    final primaryText = AppTheme.textPrimary(context);
+    final secondaryText = AppTheme.textSecondary(context);
+    final border = AppTheme.border(context);
+    final primaryColor = Theme.of(context).colorScheme.primary;
+
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: Colors.black87),
+          icon: Icon(Icons.arrow_back_rounded, color: primaryText),
           onPressed: () => Get.back(),
         ),
         centerTitle: true,
         title: Text(
           widget.itemToEdit != null ? 'Edit record' : 'New record',
-          style: const TextStyle(
-            color: Colors.black,
+          style: TextStyle(
+            color: primaryText,
             fontWeight: FontWeight.w700,
             fontSize: 20,
             letterSpacing: -0.3,
@@ -150,6 +153,7 @@ class _NewRecordViewState extends State<NewRecordView> {
         children: [
           // Name Field
           _buildInputField(
+            context: context,
             controller: nameController,
             label: 'Name',
             hint: 'e.g. Apple, Google, Twitter',
@@ -158,6 +162,7 @@ class _NewRecordViewState extends State<NewRecordView> {
 
           // User ID Field
           _buildInputField(
+            context: context,
             controller: userIdController,
             label: 'User id',
             hint: 'e.g. user@gmail.com',
@@ -167,9 +172,9 @@ class _NewRecordViewState extends State<NewRecordView> {
           // Category Selector
           Row(
             children: [
-              const Text(
+              Text(
                 'Category:',
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Colors.black87),
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: primaryText),
               ),
               const SizedBox(width: 12),
               Obx(() {
@@ -180,12 +185,13 @@ class _NewRecordViewState extends State<NewRecordView> {
                 }
                 return DropdownButton<String>(
                   value: selectedCategory,
+                  dropdownColor: Theme.of(context).cardColor,
                   underline: const SizedBox.shrink(),
                   items: (catNames.isEmpty ? ['Logins', 'Cards', 'Notes', 'Priority', 'Work', 'Entertainment', 'Other'] : catNames)
                       .map((String val) {
                     return DropdownMenuItem<String>(
                       value: val,
-                      child: Text(val, style: const TextStyle(fontWeight: FontWeight.w500)),
+                      child: Text(val, style: TextStyle(fontWeight: FontWeight.w500, color: primaryText)),
                     );
                   }).toList(),
                   onChanged: (newVal) {
@@ -200,13 +206,13 @@ class _NewRecordViewState extends State<NewRecordView> {
           const SizedBox(height: 20),
 
           // Password Section Header
-          const Center(
+          Center(
             child: Text(
               'Password',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
-                color: Colors.black87,
+                color: primaryText,
               ),
             ),
           ),
@@ -216,29 +222,33 @@ class _NewRecordViewState extends State<NewRecordView> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             decoration: BoxDecoration(
-              color: const Color(0xFFF4F5F7),
+              color: AppTheme.mutedSurface(context),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.black12),
+              border: Border.all(color: border),
             ),
             child: Row(
               children: [
                 Expanded(
                   child: TextField(
                     controller: passwordController,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'monospace',
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 1.2,
+                      color: primaryText,
                     ),
                     decoration: const InputDecoration(
+                      filled: false,
                       border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
                       isDense: true,
                     ),
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.refresh_rounded, color: Color(0xFF0057FF), size: 22),
+                  icon: Icon(Icons.refresh_rounded, color: primaryColor, size: 22),
                   onPressed: _regeneratePassword,
                   tooltip: 'Generate new password',
                 ),
@@ -250,22 +260,22 @@ class _NewRecordViewState extends State<NewRecordView> {
           // Length slider
           Row(
             children: [
-              const Text(
+              Text(
                 'Length',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Colors.black87),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: primaryText),
               ),
               const SizedBox(width: 16),
               Text(
                 '${passwordLength.round()}',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.black),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: primaryText),
               ),
               Expanded(
                 child: Slider(
                   value: passwordLength,
                   min: 6,
                   max: 32,
-                  activeColor: const Color(0xFF0057FF),
-                  inactiveColor: Colors.black12,
+                  activeColor: primaryColor,
+                  inactiveColor: border,
                   onChanged: (val) {
                     setState(() => passwordLength = val);
                     _regeneratePassword();
@@ -281,6 +291,7 @@ class _NewRecordViewState extends State<NewRecordView> {
             children: [
               Expanded(
                 child: _buildCheckbox(
+                  context: context,
                   label: 'Numbers',
                   value: useNumbers,
                   onChanged: (v) {
@@ -291,6 +302,7 @@ class _NewRecordViewState extends State<NewRecordView> {
               ),
               Expanded(
                 child: _buildCheckbox(
+                  context: context,
                   label: 'Symbols',
                   value: useSymbols,
                   onChanged: (v) {
@@ -305,6 +317,7 @@ class _NewRecordViewState extends State<NewRecordView> {
             children: [
               Expanded(
                 child: _buildCheckbox(
+                  context: context,
                   label: 'Lowercase',
                   value: useLowercase,
                   onChanged: (v) {
@@ -315,6 +328,7 @@ class _NewRecordViewState extends State<NewRecordView> {
               ),
               Expanded(
                 child: _buildCheckbox(
+                  context: context,
                   label: 'Uppercase',
                   value: useUppercase,
                   onChanged: (v) {
@@ -335,10 +349,10 @@ class _NewRecordViewState extends State<NewRecordView> {
                   onPressed: _regeneratePassword,
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 14),
-                    side: const BorderSide(color: Colors.black26),
+                    side: BorderSide(color: border),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  child: const Text('Regenerate', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.w600)),
+                  child: Text('Regenerate', style: TextStyle(color: primaryText, fontWeight: FontWeight.w600)),
                 ),
               ),
               const SizedBox(width: 14),
@@ -346,7 +360,7 @@ class _NewRecordViewState extends State<NewRecordView> {
                 child: ElevatedButton(
                   onPressed: _saveRecord,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0057FF),
+                    backgroundColor: primaryColor,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -362,12 +376,12 @@ class _NewRecordViewState extends State<NewRecordView> {
           // OR divider
           Row(
             children: [
-              const Expanded(child: Divider(color: Colors.black12)),
+              Expanded(child: Divider(color: border)),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text('OR', style: TextStyle(color: Colors.grey.shade500, fontSize: 13, fontWeight: FontWeight.w500)),
+                child: Text('OR', style: TextStyle(color: secondaryText, fontSize: 13, fontWeight: FontWeight.w500)),
               ),
-              const Expanded(child: Divider(color: Colors.black12)),
+              Expanded(child: Divider(color: border)),
             ],
           ),
           const SizedBox(height: 20),
@@ -382,10 +396,10 @@ class _NewRecordViewState extends State<NewRecordView> {
                 Get.snackbar('Manual Input', 'You can now type your custom password directly into the field.',
                     snackPosition: SnackPosition.BOTTOM);
               },
-              child: const Text(
+              child: Text(
                 'Add manually',
                 style: TextStyle(
-                  color: Colors.black87,
+                  color: primaryText,
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                 ),
@@ -399,19 +413,25 @@ class _NewRecordViewState extends State<NewRecordView> {
   }
 
   Widget _buildInputField({
+    required BuildContext context,
     required TextEditingController controller,
     required String label,
     required String hint,
   }) {
+    final primaryText = AppTheme.textPrimary(context);
+    final secondaryText = AppTheme.textSecondary(context);
+    final border = AppTheme.border(context);
+    final primaryColor = Theme.of(context).colorScheme.primary;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
-            color: Colors.black87,
+            color: primaryText,
           ),
         ),
         const SizedBox(height: 6),
@@ -423,21 +443,21 @@ class _NewRecordViewState extends State<NewRecordView> {
               controller: controller,
               decoration: InputDecoration(
                 hintText: hint,
-                hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
+                hintStyle: TextStyle(color: secondaryText, fontSize: 14),
                 filled: true,
-                fillColor: const Color(0xFFF9FAFB),
+                fillColor: AppTheme.subtleSurface(context),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Colors.black12),
+                  borderSide: BorderSide(color: border),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Colors.black12),
+                  borderSide: BorderSide(color: border),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFF0057FF), width: 1.5),
+                  borderSide: BorderSide(color: primaryColor, width: 1.5),
                 ),
                 suffixIcon: hasText
                     ? const Icon(Icons.check_circle_rounded, color: Color(0xFF10B981), size: 20)
@@ -451,6 +471,7 @@ class _NewRecordViewState extends State<NewRecordView> {
   }
 
   Widget _buildCheckbox({
+    required BuildContext context,
     required String label,
     required bool value,
     required ValueChanged<bool?> onChanged,
@@ -460,12 +481,12 @@ class _NewRecordViewState extends State<NewRecordView> {
         Checkbox(
           value: value,
           onChanged: onChanged,
-          activeColor: const Color(0xFF0057FF),
+          activeColor: Theme.of(context).colorScheme.primary,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
         ),
         Text(
           label,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Colors.black87),
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: AppTheme.textPrimary(context)),
         ),
       ],
     );

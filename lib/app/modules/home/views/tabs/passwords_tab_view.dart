@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../../../../core/theme/app_theme.dart';
 import '../../../../data/models/vault_item.dart';
 import '../../../../data/services/crypto_service.dart';
 import '../../controllers/home_controller.dart';
+import '../../widgets/swipeable_password_tile.dart';
 import '../../widgets/unlock_vault_dialog.dart';
 
 class PasswordsTabView extends GetView<HomeController> {
@@ -10,28 +12,30 @@ class PasswordsTabView extends GetView<HomeController> {
 
   @override
   Widget build(BuildContext context) {
+    final primaryText = AppTheme.textPrimary(context);
+    final secondaryText = AppTheme.textSecondary(context);
+    final border = AppTheme.border(context);
+    final isDark = AppTheme.isDark(context);
+
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
         leading: IconButton(
           icon: Container(
             width: 38,
             height: 38,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.black12, width: 1.2),
+              border: Border.all(color: border, width: 1.2),
             ),
-            child: const Icon(Icons.person_outline_rounded, color: Colors.black87, size: 22),
+            child: Icon(Icons.person_outline_rounded, color: primaryText, size: 22),
           ),
           onPressed: controller.navigateToProfile,
         ),
         centerTitle: true,
-        title: const Text(
+        title: Text(
           'Passwords',
           style: TextStyle(
-            color: Colors.black,
+            color: primaryText,
             fontWeight: FontWeight.w700,
             fontSize: 22,
             letterSpacing: -0.3,
@@ -39,7 +43,7 @@ class PasswordsTabView extends GetView<HomeController> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.add_rounded, color: Colors.black, size: 30),
+            icon: Icon(Icons.add_rounded, color: primaryText, size: 30),
             onPressed: controller.navigateToNewRecord,
           ),
           const SizedBox(width: 8),
@@ -50,22 +54,29 @@ class PasswordsTabView extends GetView<HomeController> {
         final isUnlocked = Get.isRegistered<CryptoService>() && CryptoService.to.isUnlocked.value;
 
         if (items.isEmpty) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.lock_outline_rounded, size: 64, color: Colors.grey.shade400),
-                const SizedBox(height: 16),
-                Text(
-                  'No passwords yet',
-                  style: TextStyle(fontSize: 18, color: Colors.grey.shade600, fontWeight: FontWeight.w600),
+          return HorizontalSwipeDetector(
+            behavior: HitTestBehavior.opaque,
+            onSwipeRight: controller.navigateToProfile,
+            onSwipeLeft: controller.swipeToNextTab,
+            child: SizedBox.expand(
+              child: Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.lock_outline_rounded, size: 64, color: secondaryText),
+                    const SizedBox(height: 16),
+                    Text(
+                      'No passwords yet',
+                      style: TextStyle(fontSize: 18, color: secondaryText, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: controller.navigateToNewRecord,
+                      child: const Text('Add your first record'),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: controller.navigateToNewRecord,
-                  child: const Text('Add your first record'),
-                ),
-              ],
+              ),
             ),
           );
         }
@@ -79,7 +90,11 @@ class PasswordsTabView extends GetView<HomeController> {
           return c != 'priority' && c != 'entertainment' && c != 'work';
         }).toList();
 
-        return ListView(
+        return HorizontalSwipeDetector(
+          behavior: HitTestBehavior.opaque,
+          onSwipeRight: controller.navigateToProfile,
+          onSwipeLeft: controller.swipeToNextTab,
+          child: ListView(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           children: [
             if (!isUnlocked)
@@ -87,18 +102,23 @@ class PasswordsTabView extends GetView<HomeController> {
                 margin: const EdgeInsets.only(bottom: 16),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
+                  color: isDark ? const Color(0xFF172554) : const Color(0xFFEFF6FF),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFBFDBFE)),
+                  border: Border.all(
+                    color: isDark ? const Color(0xFF1E3A8A) : const Color(0xFFBFDBFE),
+                  ),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.lock_outline_rounded, color: Color(0xFF0057FF)),
+                    Icon(
+                      Icons.lock_outline_rounded,
+                      color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF0057FF),
+                    ),
                     const SizedBox(width: 12),
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Vault locked. Unlock to decrypt passwords.',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Colors.black87),
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: primaryText),
                       ),
                     ),
                     TextButton(
@@ -109,124 +129,134 @@ class PasswordsTabView extends GetView<HomeController> {
                 ),
               ),
             if (priorityItems.isNotEmpty) ...[
-              _buildCategoryHeader('Priority'),
-              ...priorityItems.map((item) => _buildPasswordTile(item)),
+              _buildCategoryHeader(context, 'Priority'),
+              ...priorityItems.map((item) => _buildPasswordTile(context, item)),
               const SizedBox(height: 16),
             ],
             if (entertainmentItems.isNotEmpty) ...[
-              _buildCategoryHeader('Entertainment'),
-              ...entertainmentItems.map((item) => _buildPasswordTile(item)),
+              _buildCategoryHeader(context, 'Entertainment'),
+              ...entertainmentItems.map((item) => _buildPasswordTile(context, item)),
               const SizedBox(height: 16),
             ],
             if (workItems.isNotEmpty) ...[
-              _buildCategoryHeader('Work'),
-              ...workItems.map((item) => _buildPasswordTile(item)),
+              _buildCategoryHeader(context, 'Work'),
+              ...workItems.map((item) => _buildPasswordTile(context, item)),
               const SizedBox(height: 16),
             ],
             if (otherItems.isNotEmpty) ...[
-              _buildCategoryHeader('Other'),
-              ...otherItems.map((item) => _buildPasswordTile(item)),
+              _buildCategoryHeader(context, 'Other'),
+              ...otherItems.map((item) => _buildPasswordTile(context, item)),
               const SizedBox(height: 16),
             ],
             const SizedBox(height: 24),
           ],
+          ),
         );
       }),
     );
   }
 
-  Widget _buildCategoryHeader(String title) {
+  Widget _buildCategoryHeader(BuildContext context, String title) {
     return Padding(
       padding: const EdgeInsets.only(top: 10, bottom: 12),
       child: Text(
         title,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 18,
           fontWeight: FontWeight.w700,
-          color: Colors.black87,
+          color: AppTheme.textPrimary(context),
         ),
       ),
     );
   }
 
-  Widget _buildPasswordTile(VaultItem item) {
-    return InkWell(
-      onTap: () => controller.navigateToDetails(item),
-      borderRadius: BorderRadius.circular(16),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-        child: Row(
-          children: [
-            // Brand Logo / Initial
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: item.brandColor,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: item.brandColor.withValues(alpha: 0.25),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                item.iconLetter,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18,
-                ),
-              ),
-            ),
-            const SizedBox(width: 16),
-            // Title & Username
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.name,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.black,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    item.username,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: Colors.grey.shade600,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-            // Copy Password Button
-            IconButton(
-              icon: Container(
-                padding: const EdgeInsets.all(6),
+  Widget _buildPasswordTile(BuildContext context, VaultItem item) {
+    final primaryText = AppTheme.textPrimary(context);
+    final secondaryText = AppTheme.textSecondary(context);
+    final border = AppTheme.border(context);
+
+    return SwipeablePasswordTile(
+      itemKey: ValueKey('passwords_tab_${item.id}'),
+      onEdit: () => controller.navigateToEdit(item),
+      onDelete: () => controller.confirmAndDeleteItem(context, item),
+      child: InkWell(
+        onTap: () => controller.navigateToDetails(item),
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+          child: Row(
+            children: [
+              // Brand Logo / Initial
+              Container(
+                width: 48,
+                height: 48,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.black12, width: 1),
+                  color: item.brandColor,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: item.brandColor.withValues(alpha: 0.25),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
                 ),
-                child: const Icon(
-                  Icons.copy_rounded,
-                  size: 18,
-                  color: Colors.black87,
+                alignment: Alignment.center,
+                child: Text(
+                  item.iconLetter,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                  ),
                 ),
               ),
-              onPressed: () => controller.vaultService.copyPassword(item.password, title: item.name),
-              tooltip: 'Copy password',
-            ),
-          ],
+              const SizedBox(width: 16),
+              // Title & Username
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.name,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: primaryText,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      item.username,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: secondaryText,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              // Copy Password Button
+              IconButton(
+                icon: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: border, width: 1),
+                  ),
+                  child: Icon(
+                    Icons.copy_rounded,
+                    size: 18,
+                    color: primaryText,
+                  ),
+                ),
+                onPressed: () => controller.vaultService.copyPassword(item.password, title: item.name),
+                tooltip: 'Copy password',
+              ),
+            ],
+          ),
         ),
       ),
     );

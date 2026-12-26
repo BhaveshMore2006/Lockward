@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../controllers/otp_verification_controller.dart';
 
 class OtpVerificationView extends GetView<OtpVerificationController> {
@@ -9,19 +9,23 @@ class OtpVerificationView extends GetView<OtpVerificationController> {
 
   @override
   Widget build(BuildContext context) {
+    final primaryText = AppTheme.textPrimary(context);
+    final secondaryText = AppTheme.textSecondary(context);
+    final primaryColor = Theme.of(context).colorScheme.primary;
+
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black),
+          icon: Icon(Icons.arrow_back, color: primaryText),
           onPressed: () => Get.back(),
         ),
       ),
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: AppColors.backgroundGradient,
+        decoration: BoxDecoration(
+          gradient: AppTheme.authGradient(context),
         ),
         child: SafeArea(
           child: Center(
@@ -31,27 +35,27 @@ class OtpVerificationView extends GetView<OtpVerificationController> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.mark_email_read_outlined,
                     size: 80,
-                    color: AppColors.primary,
+                    color: primaryColor,
                   ),
                   const SizedBox(height: 32),
-                  const Text(
+                  Text(
                     'Verify your email',
                     style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.textDark,
+                      color: primaryText,
                     ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  Text(
                     'Please enter the 4-digit code sent to your email. (Hint: 1234)',
                     style: TextStyle(
                       fontSize: 16,
-                      color: AppColors.textDark,
+                      color: secondaryText,
                     ),
                     textAlign: TextAlign.center,
                   ),
